@@ -43,7 +43,7 @@ Review 2 is 2026-10-24, a progress discussion. Ayush builds the deck from this o
 - Cycle 2: real FlowSight, gate tested against it, backend + Mongo + WebSocket, dashboard shell, other CoverTrace indicators, evaluation v1.
 - Cycle 3: one Docker honeypot, MITRE mapping, session view.
 - Cycle 4: adaptive thresholds, closed-loop rules, fingerprint variation.
-- Cycle 5: final evaluation, one-command demo, report, AI disclosure.
+- Cycle 5: final evaluation, one-command demo, report.
 - Cut line, dropped first to last: fingerprint evasion, closed-loop rules, adaptive thresholds, FlowSight classifier (keep the rule-based stub), MimicNet depth. Never dropped: replay, CoverTrace, gate, CLI, dashboard alert.
 - Final date is not fixed.
 
@@ -55,14 +55,13 @@ Review 2 is 2026-10-24, a progress discussion. Ayush builds the deck from this o
   - Bhargav: lab data, slides, dashboard shell and views.
   - Sharukh: ledger, datasets, evaluation, report, ethics, MITRE table.
 - FlowSight and MimicNet owners are open.
-- All four use AI coding tools. Rule: the owner explains every line, tests ship with the PR, the report discloses AI assistance.
+- Rule: the owner explains every line, tests ship with the PR.
 
 ## Slide 8: Ethics
 
 - Lab pcaps only, from our own machines or crafted. No real users' traffic (ADR 0007, `data/MANIFEST.md`).
 - Public datasets are cited with licence when used. None used yet.
 - The honeypot (Cycle 3) is Designed. It will run one container on our own network.
-- AI assistance is disclosed in the report.
 
 ## Notes for the builder
 

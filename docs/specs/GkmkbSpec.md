@@ -28,7 +28,7 @@ Each module is a folder with one public entry point, so four people can work wit
 | M3 MimicNet | Cycles 3 and 4 | Shivansh, except the closed-loop end-to-end ticket (Ayush) |
 | M2 FlowSight | Cycles 2 and 4 | Bhargav (rule scorer first, classifier later) |
 
-All four use AI coding tools (Claude, Antigravity). AI-written code is allowed. Rules: owner can explain every line, tests ship with the PR, the report discloses AI assistance.
+Rules: owner can explain every line, tests ship with the PR.
 
 | Module | Folder | Public entry point | Notes |
 |---|---|---|---|
@@ -112,7 +112,7 @@ Final date not fixed; each cycle ends with something demonstrable.
 - **Cycle 2: core path**: real FlowSight (features + classifier), real gate with tests, backend + Mongo + WebSocket, dashboard shell, ICMP chi-square and HTTP/protocol checks, evaluation v1.
 - **Cycle 3: response layer**: one Docker honeypot with session recording, MITRE mapping, dashboard session view.
 - **Cycle 4: novelty**: adaptive thresholds, closed-loop rules, fingerprint variation, rule and baseline views.
-- **Cycle 5: harden and prove**: final evaluation (gate vs single detector, adaptive vs static, before/after rule), one-command demo on a clean laptop, report numbers, AI disclosure, viva prep.
+- **Cycle 5: harden and prove**: final evaluation (gate vs single detector, adaptive vs static, before/after rule), one-command demo on a clean laptop, report numbers, viva prep.
 
 **Cut line (if late, drop first to last):** fingerprint evasion, closed-loop rules, adaptive thresholds, FlowSight classifier (keep rule-based stub), MimicNet depth. **Never dropped:** replay, CoverTrace, gate, CLI and dashboard alert.
 

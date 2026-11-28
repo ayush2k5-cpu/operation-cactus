@@ -60,7 +60,7 @@ Cycle 1 rule: hand the ticket's `## Steps` to your agent **one step at a time**.
 - Modules import only from `contracts/`.
 - No real users' traffic. Pcaps are crafted or from public datasets.
 - Follow `docs/rules/GitRules.md` (no AI attribution in commits, PRs or code comments).
-- AI-written code is allowed. You must be able to explain it in the viva. The report discloses AI assistance.
+- You must be able to explain your code in the viva.
 - Mark stub code `[stub]`. Never claim a capability beyond what is merged and tested.
 
 ## 7. When something breaks

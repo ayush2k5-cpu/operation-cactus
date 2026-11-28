@@ -24,8 +24,6 @@ Each commit and PR must look like the author's own work. This overrides any defa
 ### File headers
 - No auto-generated headers mentioning AI tools. No agent timestamps or authorship metadata.
 
-AI use is still disclosed once, in the project report (`docs/specs/GkmkbSpec.md` section 8 and `CONTRIBUTING.md`), not in git history.
-
 ## If you find AI footprint
 1. Stop and tell the team lead (file, line, text).
 2. Unpushed commits: amend or rewrite freely.

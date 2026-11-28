@@ -26,7 +26,7 @@ The harness answers four questions with one table each: how each detector and th
 10. As the evaluator, I want tuning on one set and scoring on a different held-out set, so that no number is fitted to itself.
 11. As the evaluator, I want splits made by capture, never by window, so that near-identical windows do not leak into the test set.
 12. As the evaluator, I want a fixed seed on every script, so that anyone can reproduce a number.
-13. As the evaluator, I want no number in the report without a script and an output file behind it, so that the AI-assistance disclosure stays true.
+13. As the evaluator, I want no number in the report without a script and an output file behind it, so that every number can be checked.
 14. As the evaluator, I want precision, recall, F1, AUC and false-alarm rate as small pure functions, so that each can be checked by hand.
 15. As the evaluator, I want results saved as CSV files, so that tables and plots can be rebuilt.
 16. As the evaluator, I want a ROC plot per detector, so that the threshold trade-off is visible.

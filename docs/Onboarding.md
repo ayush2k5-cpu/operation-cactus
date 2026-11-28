@@ -80,7 +80,7 @@ You only ever work on your ticket branch. You only ever merge into your module b
 - Don't merge your PR into `main`. Your PR goes into your module branch only.
 - Don't edit the shared files: `GLOSSARY.md`, `docs/adr/`, `docs/specs/`, `docs/Ledger.md`, `docs/report/`, `contracts/`, `CONTRIBUTING.md`. (A ticket can tell you to add a new file under `docs/report/`; adding that new file is fine, editing an existing report file is not.) If you need a change, say so in your PR and Ayush does it.
 - Don't touch another module's folder without asking Ayush.
-- Don't put AI tool names or "Co-Authored-By" lines in commits, PRs or code comments. Our git rules forbid it (`docs/rules/GitRules.md`). We disclose AI use once, in the report.
+- Don't put AI tool names or "Co-Authored-By" lines in commits, PRs or code comments. Our git rules forbid it (`docs/rules/GitRules.md`).
 - Don't paste code you cannot explain.
 - Don't commit secrets, passwords, tokens, the `.env` file, or big pcap files.
 - Don't capture, test against or replay anyone's real traffic or systems. Lab pcaps and public datasets only. Captures on your own laptop need the written consent record (ticket #83) first.
