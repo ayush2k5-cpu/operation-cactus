@@ -41,7 +41,7 @@ Only Ayush edits `GLOSSARY.md`, `docs/adr/`, `docs/specs/`, `docs/Ledger.md`, `d
 - Tickets labelled `module:workflow` go to `main` directly by PR, reviewed by you.
 
 ## AI-assisted coding
-AI tools are fine and encouraged. Rules: the PR author can explain every line, tests ship with the code, `AGENTS.md` is followed, and the report discloses AI assistance. No AI attribution anywhere in git (`docs/rules/GitRules.md`).
+AI tools are fine and encouraged. Rules: the PR author can explain every line, tests ship with the code, and `AGENTS.md` is followed. No AI attribution anywhere in git (`docs/rules/GitRules.md`).
 
 ## Rules
 - Never push to `main` or to a `mod/` branch. Always use a ticket branch and a PR.

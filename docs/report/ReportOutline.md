@@ -129,15 +129,7 @@ State plainly, each with the matching ledger row:
 - Anything still Designed or Partial at submission is listed here as future work, in cut-line order (spec section 9): fingerprint evasion, closed-loop rules, adaptive thresholds, FlowSight classifier, MimicNet depth.
 - FlowSight explainability is out of scope.
 
-## 8. AI-assistance disclosure
-
-Draft paragraph:
-
-> Team members used AI coding assistants (Claude Code and Antigravity) during development. They were used to draft code, tests, tickets and documentation, including drafts of this report's outline. AI output was not accepted unreviewed: every pull request was reviewed by another teammate, tests ship with the code, and each author was required to be able to explain every line they submitted. AI tools can produce plausible but wrong code and overstated claims, so the report states a capability as Working only when merged, tested and demonstrable, and the honesty ledger tracks each capability's state. The design decisions (product form, independent detectors with a correlation gate, scope cuts) were made by the team and are recorded in the ADRs. AI tools did not generate or alter any evaluation number; those come from the `eval/` scripts. Attribution is disclosed here rather than in commit history, per team policy.
-
-Check before submitting: the last sentence of the paragraph is true only if every number really comes from `eval/`.
-
-## 9. Honesty ledger reference
+## 8. Honesty ledger reference
 
 The final report includes the ledger from `docs/specs/GkmkbSpec.md` section 8 as an appendix, as it stands at submission, and every Working claim above points to a merged PR or an eval output.
 

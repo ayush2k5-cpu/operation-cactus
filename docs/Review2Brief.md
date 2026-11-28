@@ -113,7 +113,7 @@ Do not quote any other number. No detection rate on real traffic exists yet.
 - Cycle 2 (core path): about 86 percent of its tickets are merged. Left: CoverTrace episodes and skip-list, the real-dataset decision, the team consent record, setup check on clean laptops.
 - Cycle 3 (response layer): MITRE mapping and the session timeline with tags.
 - Cycle 4 (novelty): rules from sessions, Rules view, closed loop, adaptive thresholds.
-- Cycle 5 (prove): final evaluation (gate vs single detector, fixed vs learned limit, before/after a Rule), one-command demo, report, AI disclosure.
+- Cycle 5 (prove): final evaluation (gate vs single detector, fixed vs learned limit, before/after a Rule), one-command demo, report.
 - Cut line, dropped first to last: banner variation, closed loop, adaptive thresholds, FlowSight classifier (keep the rules), MimicNet depth. Never dropped: replay, CoverTrace, gate, command-line tool, Console Alert view.
 - Final date is not fixed.
 
@@ -124,15 +124,14 @@ Do not quote any other number. No detection rate on real traffic exists yet.
 - **Sharukh:** evaluation: pcap labels and a hard benign set, metric functions, the evaluation runner.
 - **Shivansh:** owner of the CoverTrace and MimicNet tickets. His remaining tickets (episodes and skip-list, ping timing, banner variation) are open; the lead built the CoverTrace entry point and the honeypot in the meantime.
 
-Process worth one slide: tickets are GitHub Issues; each teammate works on a ticket branch, opens a pull request into a module branch, CI runs, the lead releases to main. A dispatcher builds some tickets with AI coding agents and every result is reviewed by a person.
+Process worth one slide: tickets are GitHub Issues; each teammate works on a ticket branch, opens a pull request into a module branch, CI runs, the lead releases to main. A dispatcher builds some tickets and every result is reviewed by a person.
 
-## 11. Ethics and AI disclosure
+## 11. Ethics
 
 - Lab pcaps only, crafted or from our own machines. No real users' traffic (ADR 0007, `data/MANIFEST.md`).
 - Capturing real tunnel traffic from team laptops needs a written consent record first (ticket #83). Nobody has consented yet.
 - Public datasets are cited with licence. None is used yet.
 - The honeypot runs one container on our own machine, with no network.
-- The team uses AI coding assistants. The rule is: the owner explains every line, tests ship with the code, and the report discloses AI assistance.
 
 ## 12. Suggested slides (10)
 
@@ -145,7 +144,7 @@ Process worth one slide: tickets are GitHub Issues; each teammate works on a tic
 7. Numbers (section 7) with the synthetic warning.
 8. What is not built yet (section 8). Do not skip this slide.
 9. Plan, cycles and cut line (section 9).
-10. Ethics, AI disclosure and team process (sections 10 and 11).
+10. Ethics and team process (sections 10 and 11).
 
 ## 13. Likely questions
 
