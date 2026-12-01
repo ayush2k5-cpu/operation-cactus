@@ -1,16 +1,18 @@
 """CoverTrace entry point: one flow in, one combined Detection per Entity or nothing out.
 
-Checkers are small detectors with `analyze(flow)`. Today there is one, DNS subdomain
-entropy. The combined Detection takes the highest checker score and the label of the
-checker that produced it, and merges the features of the checkers that fired.
+Checkers are small detectors with `analyze(flow)`. The combined Detection takes the
+highest checker score and the label of the checker that produced it, and merges the
+features of the checkers that fired.
 """
 
 import tomllib
 from dataclasses import dataclass, field, fields
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from contracts.models import Detection, Entity, FlowRecord, Rule
 from covertrace.dns import DnsEntropyConfig, DnsEntropyDetector
+from covertrace.dns_shape import DnsShapeChecker, DnsShapeConfig
 
 SETTINGS_PATH = Path(__file__).with_name("settings.toml")
 
@@ -21,8 +23,11 @@ class CoverTraceConfig:
     entropy_threshold: float = 3.5
     min_queries: int = 20
     score_span: float = 1.5
-    # [stub] read from settings but not applied yet
     skip_suffixes: list[str] = field(default_factory=list)
+    shape_min_name_len: int = 50
+    shape_txt_null_ratio: float = 0.5
+    shape_burst_count: int = 20
+    shape_burst_seconds: float = 10.0
 
 
 def load_config(path: str | Path = SETTINGS_PATH) -> CoverTraceConfig:
@@ -64,6 +69,7 @@ class CoverTrace:
     ):
         self.config = config or load_config()
         c = self.config
+        self._window = timedelta(seconds=c.window_seconds)
         self._checkers = [
             DnsEntropyDetector(
                 DnsEntropyConfig(
@@ -72,42 +78,87 @@ class CoverTrace:
                     min_queries=c.min_queries,
                     score_span=c.score_span,
                 )
-            )
+            ),
+            DnsShapeChecker(
+                DnsShapeConfig(
+                    window_seconds=c.window_seconds,
+                    min_queries=c.min_queries,
+                    min_name_len=c.shape_min_name_len,
+                    txt_null_ratio=c.shape_txt_null_ratio,
+                    burst_count=c.shape_burst_count,
+                    burst_seconds=c.shape_burst_seconds,
+                )
+            ),
         ]
-        self._flagged: set[tuple[str, str]] = set()
+        self._flagged: dict[tuple[str, str], datetime] = {}
+        self._last_seen: dict[tuple[str, str], datetime] = {}
         self._count = 0
         self._rules: list[Rule] = []
+        self._skip_suffixes = [s.strip(".").lower() for s in c.skip_suffixes]
         if rules:
             self.load_rules(rules)
 
     def load_rules(self, rules: list[Rule]) -> None:
         self._rules = [r for r in rules if r.target == "covertrace" and r.status == "active"]
 
+    def _is_skipped(self, flow: FlowRecord) -> bool:
+        if not self._skip_suffixes or not flow.dns_queries:
+            return False
+        for q in flow.dns_queries:
+            qn = q.qname.strip(".").lower()
+            if not any(qn == s or qn.endswith("." + s) for s in self._skip_suffixes):
+                return False
+        return True
+
+    def _check_episode(self, key: tuple[str, str], now: datetime) -> bool:
+        """Return True if Entity is in a flagged episode (should be suppressed)."""
+        if key not in self._flagged:
+            return False
+        flag_time = self._flagged[key]
+        last_seen = self._last_seen.get(key, flag_time)
+        if now - last_seen >= self._window:
+            del self._flagged[key]
+            for checker in self._checkers:
+                checker.reset_entity(key)
+            return False
+        return True
+
     def analyze(self, flow: FlowRecord) -> Detection | None:
         key = (flow.src_ip, flow.dst_ip)
-        if key in self._flagged:
+        now = flow.end_ts
+        skipped = self._is_skipped(flow)
+
+        if self._check_episode(key, now):
+            if not skipped and flow.dns_queries:
+                self._last_seen[key] = now
             return None
+
+        if not skipped and flow.dns_queries:
+            self._last_seen[key] = now
 
         for rule in self._rules:
             if _matches_rule(rule, flow):
-                self._flagged.add(key)
+                self._flagged[key] = now
                 self._count += 1
                 return Detection(
                     detection_id=f"covertrace-{self._count:04d}",
                     source="covertrace",
                     flow_id=flow.flow_id,
                     entity=Entity(src_ip=flow.src_ip, dst_ip=flow.dst_ip),
-                    ts=flow.end_ts,
+                    ts=now,
                     score=1.0,
                     label=f"rule:{rule.rule_id}",
                     features={"rule_hit": 1.0},
                     threshold_used=self.config.entropy_threshold,
                 )
 
+        if skipped:
+            return None
+
         found = [d for checker in self._checkers if (d := checker.analyze(flow)) is not None]
         if not found:
             return None
-        self._flagged.add(key)
+        self._flagged[key] = now
         self._count += 1
         best = max(found, key=lambda d: d.score)
         features: dict[str, float] = {}
