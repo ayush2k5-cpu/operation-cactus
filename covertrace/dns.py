@@ -34,6 +34,9 @@ class DnsEntropyDetector:
         self._flagged: set[tuple[str, str]] = set()
         self._count = 0
 
+    def reset_entity(self, key: tuple[str, str]) -> None:
+        self._flagged.discard(key)
+
     def analyze(self, flow: FlowRecord) -> Detection | None:
         if not flow.dns_queries:
             return None
@@ -44,7 +47,9 @@ class DnsEntropyDetector:
         newest = flow.dns_queries[-1].ts
         while newest - labels[0][0] > self._window:
             labels.popleft()
-        if key in self._flagged or len(labels) < self.config.min_queries:
+        if len(labels) < self.config.min_queries:
+            return None
+        if key in self._flagged:
             return None
         texts = [label for _, label in labels if label]
         if not texts:
