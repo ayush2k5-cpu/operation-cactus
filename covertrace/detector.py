@@ -126,15 +126,15 @@ class CoverTrace:
     def analyze(self, flow: FlowRecord) -> Detection | None:
         key = (flow.src_ip, flow.dst_ip)
         now = flow.end_ts
+        skipped = self._is_skipped(flow)
 
         if self._check_episode(key, now):
+            if not skipped:
+                self._last_seen[key] = now
+            return None
+
+        if not skipped:
             self._last_seen[key] = now
-            return None
-
-        self._last_seen[key] = now
-
-        if self._is_skipped(flow):
-            return None
 
         for rule in self._rules:
             if _matches_rule(rule, flow):
@@ -151,6 +151,9 @@ class CoverTrace:
                     features={"rule_hit": 1.0},
                     threshold_used=self.config.entropy_threshold,
                 )
+
+        if skipped:
+            return None
 
         found = [d for checker in self._checkers if (d := checker.analyze(flow)) is not None]
         if not found:

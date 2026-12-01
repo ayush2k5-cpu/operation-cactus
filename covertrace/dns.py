@@ -36,6 +36,7 @@ class DnsEntropyDetector:
 
     def reset_entity(self, key: tuple[str, str]) -> None:
         self._flagged.discard(key)
+        self._labels.pop(key, None)
 
     def analyze(self, flow: FlowRecord) -> Detection | None:
         if not flow.dns_queries:

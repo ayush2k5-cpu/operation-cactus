@@ -130,6 +130,56 @@ def test_entity_not_reflagged_without_quiet_window(tmp_path):
     assert len(found) == 1
 
 
+def test_skipped_traffic_does_not_keep_episode_alive(tmp_path):
+    """CDN-style queries after a flag should not prevent episode reset."""
+    config = CoverTraceConfig(skip_suffixes=["cloudfront.net"])
+    tunnel = tunnel_names(30, seed=50)
+    cdn_names = ["d111111abcdef8.cloudfront.net."] * 10
+    tunnel2 = tunnel_names(30, seed=51)
+
+    pkts = []
+    for i, qname in enumerate(tunnel):
+        pkt = (
+            Ether()
+            / IP(src="10.0.0.5", dst="10.0.0.53")
+            / UDP(sport=40000 + i, dport=53)
+            / DNS(rd=1, qd=DNSQR(qname=qname))
+        )
+        pkt.time = T0 + i * 0.5
+        pkts.append(pkt)
+
+    # CDN queries during the quiet gap — should NOT keep the episode alive
+    cdn_start = T0 + len(tunnel) * 0.5 + 10.0
+    for i, qname in enumerate(cdn_names):
+        pkt = (
+            Ether()
+            / IP(src="10.0.0.5", dst="10.0.0.53")
+            / UDP(sport=45000 + i, dport=53)
+            / DNS(rd=1, qd=DNSQR(qname=qname))
+        )
+        pkt.time = cdn_start + i * 5.0
+        pkts.append(pkt)
+
+    # Second tunnel batch after quiet window from last non-skipped traffic
+    tunnel2_start = T0 + len(tunnel) * 0.5 + 65.0
+    for i, qname in enumerate(tunnel2):
+        pkt = (
+            Ether()
+            / IP(src="10.0.0.5", dst="10.0.0.53")
+            / UDP(sport=50000 + i, dport=53)
+            / DNS(rd=1, qd=DNSQR(qname=qname))
+        )
+        pkt.time = tunnel2_start + i * 0.5
+        pkts.append(pkt)
+
+    pcap = tmp_path / "cdn_gap.pcap"
+    wrpcap(str(pcap), pkts)
+
+    ct = CoverTrace(config)
+    found = [d for f in ReplaySource(pcap).flows() if (d := ct.analyze(f))]
+    assert len(found) == 2, f"Expected 2 detections (re-flag after quiet), got {len(found)}"
+
+
 # --- Skip-list tests ---
 
 
