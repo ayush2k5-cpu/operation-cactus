@@ -23,7 +23,6 @@ class IcmpTimingConfig:
 
 
 class IcmpTimingChecker:
-
     def __init__(self, config: IcmpTimingConfig | None = None):
         self.config = config or IcmpTimingConfig()
         self._window = timedelta(seconds=self.config.window_seconds)
@@ -70,7 +69,9 @@ class IcmpTimingChecker:
         self._count += 1
         gap_mean = sum(gaps) / len(gaps)
         gap_var = sum((g - gap_mean) ** 2 for g in gaps) / len(gaps)
-        excess = (chi_sq - self.config.chi_square_threshold) / (self.config.chi_square_threshold * 2)
+        excess = (chi_sq - self.config.chi_square_threshold) / (
+            self.config.chi_square_threshold * 2
+        )
         return Detection(
             detection_id=f"covertrace-icmp-{self._count:04d}",
             source="covertrace",
@@ -83,7 +84,7 @@ class IcmpTimingChecker:
                 "chi_square": chi_sq,
                 "ping_count": float(len(buf)),
                 "gap_mean_ms": gap_mean * 1000.0,
-                "gap_std_ms": gap_var ** 0.5 * 1000.0,
+                "gap_std_ms": gap_var**0.5 * 1000.0,
             },
             threshold_used=self.config.chi_square_threshold,
         )

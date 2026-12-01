@@ -186,15 +186,11 @@ def test_two_normals_different_outcomes(tmp_path):
     training_high = _high_entropy_names(60, seed=11)
     test_names = _borderline_names(5, seed=12)
 
-    pcap_train_low = make_dns_pcap(
-        tmp_path / "train_low.pcap", "10.0.0.1", training_low, gap=0.5
-    )
+    pcap_train_low = make_dns_pcap(tmp_path / "train_low.pcap", "10.0.0.1", training_low, gap=0.5)
     pcap_train_high = make_dns_pcap(
         tmp_path / "train_high.pcap", "10.0.0.2", training_high, gap=0.5
     )
-    pcap_test = make_dns_pcap(
-        tmp_path / "test.pcap", "10.0.0.5", test_names, gap=0.5
-    )
+    pcap_test = make_dns_pcap(tmp_path / "test.pcap", "10.0.0.5", test_names, gap=0.5)
 
     cfg_low = CoverTraceConfig(baseline_min_labels=50, min_queries=1)
     ct_low = CoverTrace(cfg_low)
@@ -226,21 +222,19 @@ def test_flagged_entity_does_not_move_baseline(tmp_path):
     """
     normal = _low_entropy_names(60, seed=20)
     rng1 = random.Random(21)
-    tunnel_batch1 = ["".join(rng1.choice("abcdefghijklmnop") for _ in range(16))
-                     + ".t.evil.test." for _ in range(5)]
+    tunnel_batch1 = [
+        "".join(rng1.choice("abcdefghijklmnop") for _ in range(16)) + ".t.evil.test."
+        for _ in range(5)
+    ]
     rng2 = random.Random(22)
-    tunnel_batch2 = ["".join(rng2.choice("abcdefghijklmnop") for _ in range(16))
-                     + ".t.evil.test." for _ in range(25)]
+    tunnel_batch2 = [
+        "".join(rng2.choice("abcdefghijklmnop") for _ in range(16)) + ".t.evil.test."
+        for _ in range(25)
+    ]
 
-    pcap_normal = make_dns_pcap(
-        tmp_path / "normal.pcap", "10.0.0.1", normal, gap=0.5
-    )
-    pcap_batch1 = make_dns_pcap(
-        tmp_path / "batch1.pcap", "10.0.0.5", tunnel_batch1, gap=0.3
-    )
-    pcap_batch2 = make_dns_pcap(
-        tmp_path / "batch2.pcap", "10.0.0.5", tunnel_batch2, gap=0.3
-    )
+    pcap_normal = make_dns_pcap(tmp_path / "normal.pcap", "10.0.0.1", normal, gap=0.5)
+    pcap_batch1 = make_dns_pcap(tmp_path / "batch1.pcap", "10.0.0.5", tunnel_batch1, gap=0.3)
+    pcap_batch2 = make_dns_pcap(tmp_path / "batch2.pcap", "10.0.0.5", tunnel_batch2, gap=0.3)
 
     ct = CoverTrace(CoverTraceConfig(baseline_min_labels=50, min_queries=1))
 

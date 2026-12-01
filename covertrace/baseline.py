@@ -21,7 +21,6 @@ class BaselineConfig:
 
 
 class Baseline:
-
     def __init__(self, config: BaselineConfig | None = None):
         self.config = config or BaselineConfig()
         self._window = timedelta(minutes=self.config.window_minutes)
@@ -44,7 +43,7 @@ class Baseline:
         values = [e for _, e in self._entries]
         mean = sum(values) / n
         variance = sum((v - mean) ** 2 for v in values) / n
-        std = variance ** 0.5
+        std = variance**0.5
         adaptive = mean + self.config.sigma * std
         return max(self.config.floor, adaptive)
 
