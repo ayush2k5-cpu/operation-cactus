@@ -11,8 +11,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from contracts.models import Detection, Entity, FlowRecord, Rule
+from covertrace.baseline import Baseline, BaselineConfig
 from covertrace.dns import DnsEntropyConfig, DnsEntropyDetector
 from covertrace.dns_shape import DnsShapeChecker, DnsShapeConfig
+from covertrace.entropy import shannon_entropy
+from covertrace.icmp_timing import IcmpTimingChecker, IcmpTimingConfig
 
 SETTINGS_PATH = Path(__file__).with_name("settings.toml")
 
@@ -28,6 +31,13 @@ class CoverTraceConfig:
     shape_txt_null_ratio: float = 0.5
     shape_burst_count: int = 20
     shape_burst_seconds: float = 10.0
+    icmp_min_pings: int = 20
+    icmp_num_bins: int = 10
+    icmp_chi_square_threshold: float = 30.0
+    baseline_window_minutes: float = 15.0
+    baseline_floor: float = 3.0
+    baseline_sigma: float = 3.0
+    baseline_min_labels: int = 50
 
 
 def load_config(path: str | Path = SETTINGS_PATH) -> CoverTraceConfig:
@@ -70,15 +80,17 @@ class CoverTrace:
         self.config = config or load_config()
         c = self.config
         self._window = timedelta(seconds=c.window_seconds)
+        entropy_detector = DnsEntropyDetector(
+            DnsEntropyConfig(
+                window_seconds=c.window_seconds,
+                entropy_threshold=c.entropy_threshold,
+                min_queries=c.min_queries,
+                score_span=c.score_span,
+            )
+        )
+        self._entropy_detector = entropy_detector
         self._checkers = [
-            DnsEntropyDetector(
-                DnsEntropyConfig(
-                    window_seconds=c.window_seconds,
-                    entropy_threshold=c.entropy_threshold,
-                    min_queries=c.min_queries,
-                    score_span=c.score_span,
-                )
-            ),
+            entropy_detector,
             DnsShapeChecker(
                 DnsShapeConfig(
                     window_seconds=c.window_seconds,
@@ -89,7 +101,24 @@ class CoverTrace:
                     burst_seconds=c.shape_burst_seconds,
                 )
             ),
+            IcmpTimingChecker(
+                IcmpTimingConfig(
+                    window_seconds=c.window_seconds,
+                    min_pings=c.icmp_min_pings,
+                    num_bins=c.icmp_num_bins,
+                    chi_square_threshold=c.icmp_chi_square_threshold,
+                )
+            ),
         ]
+        self._baseline = Baseline(
+            BaselineConfig(
+                window_minutes=c.baseline_window_minutes,
+                floor=c.baseline_floor,
+                sigma=c.baseline_sigma,
+                min_labels=c.baseline_min_labels,
+                static_threshold=c.entropy_threshold,
+            )
+        )
         self._flagged: dict[tuple[str, str], datetime] = {}
         self._last_seen: dict[tuple[str, str], datetime] = {}
         self._count = 0
@@ -127,13 +156,14 @@ class CoverTrace:
         key = (flow.src_ip, flow.dst_ip)
         now = flow.end_ts
         skipped = self._is_skipped(flow)
+        update_seen = (flow.dns_queries and not skipped) or bool(flow.icmp_ts)
 
         if self._check_episode(key, now):
-            if not skipped and flow.dns_queries:
+            if update_seen:
                 self._last_seen[key] = now
             return None
 
-        if not skipped and flow.dns_queries:
+        if update_seen:
             self._last_seen[key] = now
 
         for rule in self._rules:
@@ -154,6 +184,14 @@ class CoverTrace:
 
         if skipped:
             return None
+
+        if flow.dns_queries and key not in self._flagged:
+            for q in flow.dns_queries:
+                label = q.qname.split(".")[0]
+                if label:
+                    self._baseline.update(now, shannon_entropy(label))
+
+        self._entropy_detector.config.entropy_threshold = self._baseline.threshold
 
         found = [d for checker in self._checkers if (d := checker.analyze(flow)) is not None]
         if not found:
