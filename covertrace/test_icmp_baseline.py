@@ -14,7 +14,6 @@ from scapy.utils import wrpcap
 
 from capture.replay import ReplaySource
 from covertrace.detector import CoverTrace, CoverTraceConfig
-from covertrace.entropy import shannon_entropy
 
 T0 = 1_760_000_000.0
 
@@ -120,9 +119,6 @@ def test_bidirectional_pings_deduped(tmp_path):
 
 def test_icmp_episode_suppresses_and_resets(tmp_path):
     """After ICMP flag, more pings are suppressed; after quiet window, re-flags."""
-    gaps1 = [0.1] * 24
-    gaps2 = [0.1] * 24
-
     pkts = []
     t = T0
     for i in range(25):
