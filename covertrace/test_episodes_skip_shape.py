@@ -7,7 +7,7 @@ on pcaps built by scapy inside the test.
 import random
 
 from scapy.layers.dns import DNS, DNSQR
-from scapy.layers.inet import IP, UDP
+from scapy.layers.inet import IP, TCP, UDP
 from scapy.layers.l2 import Ether
 from scapy.utils import wrpcap
 
@@ -178,6 +178,108 @@ def test_skipped_traffic_does_not_keep_episode_alive(tmp_path):
     ct = CoverTrace(config)
     found = [d for f in ReplaySource(pcap).flows() if (d := ct.analyze(f))]
     assert len(found) == 2, f"Expected 2 detections (re-flag after quiet), got {len(found)}"
+
+
+def test_two_entities_independent(tmp_path):
+    """Entity A being flagged does not suppress Entity B."""
+    names_a = tunnel_names(30, seed=70)
+    names_b = tunnel_names(30, seed=71)
+
+    pkts = []
+    for i, qname in enumerate(names_a):
+        pkt = (
+            Ether()
+            / IP(src="10.0.0.5", dst="10.0.0.53")
+            / UDP(sport=40000 + i, dport=53)
+            / DNS(rd=1, qd=DNSQR(qname=qname))
+        )
+        pkt.time = T0 + i * 0.5
+        pkts.append(pkt)
+
+    b_start = T0 + len(names_a) * 0.5 + 5.0
+    for i, qname in enumerate(names_b):
+        pkt = (
+            Ether()
+            / IP(src="10.0.0.6", dst="10.0.0.53")
+            / UDP(sport=45000 + i, dport=53)
+            / DNS(rd=1, qd=DNSQR(qname=qname))
+        )
+        pkt.time = b_start + i * 0.5
+        pkts.append(pkt)
+
+    pcap = tmp_path / "multi.pcap"
+    wrpcap(str(pcap), pkts)
+
+    found = run(pcap)
+    assert len(found) == 2
+    srcs = {d.entity.src_ip for d in found}
+    assert srcs == {"10.0.0.5", "10.0.0.6"}
+
+
+def test_non_dns_traffic_does_not_keep_episode_alive(tmp_path):
+    """HTTP/TCP to the same Entity should not prevent DNS episode reset."""
+    tunnel = tunnel_names(30, seed=60)
+    tunnel2 = tunnel_names(30, seed=61)
+
+    pkts = []
+    for i, qname in enumerate(tunnel):
+        pkt = (
+            Ether()
+            / IP(src="10.0.0.5", dst="10.0.0.53")
+            / UDP(sport=40000 + i, dport=53)
+            / DNS(rd=1, qd=DNSQR(qname=qname))
+        )
+        pkt.time = T0 + i * 0.5
+        pkts.append(pkt)
+
+    tcp_start = T0 + len(tunnel) * 0.5 + 10.0
+    for i in range(20):
+        pkt = (
+            Ether()
+            / IP(src="10.0.0.5", dst="10.0.0.53")
+            / TCP(sport=50000 + i, dport=443, flags="S")
+        )
+        pkt.time = tcp_start + i * 2.0
+        pkts.append(pkt)
+
+    tunnel2_start = T0 + len(tunnel) * 0.5 + 65.0
+    for i, qname in enumerate(tunnel2):
+        pkt = (
+            Ether()
+            / IP(src="10.0.0.5", dst="10.0.0.53")
+            / UDP(sport=55000 + i, dport=53)
+            / DNS(rd=1, qd=DNSQR(qname=qname))
+        )
+        pkt.time = tunnel2_start + i * 0.5
+        pkts.append(pkt)
+
+    pcap = tmp_path / "nondns.pcap"
+    wrpcap(str(pcap), pkts)
+
+    ct = CoverTrace()
+    found = [d for f in ReplaySource(pcap).flows() if (d := ct.analyze(f))]
+    assert len(found) == 2, f"Expected 2 (re-flag after quiet DNS), got {len(found)}"
+
+
+def test_rule_fires_on_skipped_dns(tmp_path):
+    """An src_ip rule still fires even when all queries match the skip-list."""
+    from contracts.models import Rule
+
+    config = CoverTraceConfig(skip_suffixes=["cloudfront.net"])
+    rule = Rule(
+        rule_id="r-test-1",
+        target="covertrace",
+        type="ioc",
+        match={"src_ip": "10.0.0.5"},
+        session_id="s-test",
+        status="active",
+    )
+    names = ["d111111abcdef8.cloudfront.net."] * 5
+    pcap = make_dns_pcap(tmp_path / "rskip.pcap", "10.0.0.5", names, gap=0.5)
+    ct = CoverTrace(config, rules=[rule])
+    found = [d for f in ReplaySource(pcap).flows() if (d := ct.analyze(f))]
+    assert len(found) == 1
+    assert found[0].label == "rule:r-test-1"
 
 
 # --- Skip-list tests ---

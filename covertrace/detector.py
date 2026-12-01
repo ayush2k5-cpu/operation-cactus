@@ -129,11 +129,11 @@ class CoverTrace:
         skipped = self._is_skipped(flow)
 
         if self._check_episode(key, now):
-            if not skipped:
+            if not skipped and flow.dns_queries:
                 self._last_seen[key] = now
             return None
 
-        if not skipped:
+        if not skipped and flow.dns_queries:
             self._last_seen[key] = now
 
         for rule in self._rules:
