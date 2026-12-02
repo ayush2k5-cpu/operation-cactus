@@ -1,10 +1,9 @@
 """ICMP timing chi-square checker: flags covert channels that encode data
 in the gaps between pings.
 
-Collects ping timestamps per Entity over a sliding window. With enough pings,
-bins the inter-arrival times and runs a chi-square test against a uniform
-distribution. Regular or two-level gap patterns score high (clustered bins);
-normal uneven pings score low (spread across bins).
+Collects ping timestamps per Entity over a sliding window. After trimming gap
+outliers, nearly identical gaps score as a single cluster, and ordinary jitter
+stays quiet. Higher-variation gaps are tested against a uniform distribution.
 """
 
 from collections import defaultdict, deque
@@ -20,6 +19,8 @@ class IcmpTimingConfig:
     min_pings: int = 20
     num_bins: int = 10
     chi_square_threshold: float = 30.0
+    icmp_exact_cv: float = 0.0005
+    icmp_min_cv: float = 0.1
 
 
 class IcmpTimingChecker:
@@ -56,19 +57,25 @@ class IcmpTimingChecker:
         for t in times[1:]:
             if (t - deduped[-1]).total_seconds() > 0.01:
                 deduped.append(t)
-        if len(deduped) < self.config.min_pings:
+        if len(deduped) < max(self.config.min_pings, 3):
             return None
-        times = deduped
-        gaps = [(times[i + 1] - times[i]).total_seconds() for i in range(len(times) - 1)]
-
-        chi_sq = self._chi_square_uniform(gaps)
+        gaps = sorted((right - left).total_seconds() for left, right in zip(deduped, deduped[1:]))
+        trim = len(gaps) // 10
+        gaps = gaps[trim : len(gaps) - trim]
+        gap_mean = sum(gaps) / len(gaps)
+        gap_std = (sum((g - gap_mean) ** 2 for g in gaps) / len(gaps)) ** 0.5
+        cv = gap_std / gap_mean
+        if cv < self.config.icmp_exact_cv:
+            chi_sq = float(len(gaps) * (self.config.num_bins - 1))
+        elif cv < self.config.icmp_min_cv:
+            return None
+        else:
+            chi_sq = self._chi_square_uniform(gaps)
         if chi_sq <= self.config.chi_square_threshold:
             return None
 
         self._flagged.add(key)
         self._count += 1
-        gap_mean = sum(gaps) / len(gaps)
-        gap_var = sum((g - gap_mean) ** 2 for g in gaps) / len(gaps)
         excess = (chi_sq - self.config.chi_square_threshold) / (
             self.config.chi_square_threshold * 2
         )
@@ -84,7 +91,7 @@ class IcmpTimingChecker:
                 "chi_square": chi_sq,
                 "ping_count": float(len(buf)),
                 "gap_mean_ms": gap_mean * 1000.0,
-                "gap_std_ms": gap_var**0.5 * 1000.0,
+                "gap_std_ms": gap_std * 1000.0,
             },
             threshold_used=self.config.chi_square_threshold,
         )

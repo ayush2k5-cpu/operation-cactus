@@ -6,14 +6,16 @@ on pcaps built by scapy inside the test.
 
 import random
 import string
+from pathlib import Path
 
+import pytest
 from scapy.layers.dns import DNS, DNSQR
 from scapy.layers.inet import ICMP, IP, UDP
 from scapy.layers.l2 import Ether
 from scapy.utils import wrpcap
 
 from capture.replay import ReplaySource
-from covertrace.detector import CoverTrace, CoverTraceConfig
+from covertrace.detector import CoverTrace, CoverTraceConfig, load_config
 
 T0 = 1_760_000_000.0
 
@@ -62,14 +64,38 @@ def test_regular_ping_pattern_fires(tmp_path):
     assert found[0].features["chi_square"] > 30.0
 
 
-def test_two_level_ping_pattern_fires(tmp_path):
-    """Alternating short/long gaps (binary encoding) trigger the ICMP checker."""
-    gaps = [0.1, 0.5] * 12
+@pytest.mark.parametrize("jitter", [0.0, 0.005])
+def test_two_level_ping_pattern_fires(tmp_path: Path, jitter: float) -> None:
+    """Alternating short and long gaps trigger the ICMP checker."""
+    rng = random.Random(0)
+    gaps = [gap + rng.gauss(0.0, jitter) for gap in [0.1, 0.5] * 12]
     pcap = make_icmp_pcap(tmp_path / "two.pcap", "10.0.0.5", "10.0.0.1", gaps)
     ct = CoverTrace(CoverTraceConfig(entropy_threshold=99.0))
     found = [d for f in ReplaySource(pcap).flows() if (d := ct.analyze(f))]
     assert len(found) == 1
     assert found[0].label == "icmp-timing"
+
+
+@pytest.mark.parametrize("distribution", ["exponential", "gaussian"])
+@pytest.mark.parametrize("seed", range(100))
+def test_ordinary_jittery_pings_quiet(tmp_path: Path, distribution: str, seed: int) -> None:
+    rng = random.Random(seed)
+    if distribution == "exponential":
+        gaps = [1.0 + rng.expovariate(1 / 0.02) for _ in range(39)]
+    else:
+        gaps = [rng.gauss(1.0, 0.002) for _ in range(39)]
+    pcap = make_icmp_pcap(tmp_path / "jitter.pcap", "10.0.0.5", "10.0.0.1", gaps)
+    (flow,) = ReplaySource(pcap).flows()
+    assert CoverTrace().analyze(flow) is None
+
+
+def test_jittery_pings_with_loss_quiet(tmp_path: Path) -> None:
+    rng = random.Random(0)
+    gaps = [1.0 + rng.expovariate(1 / 0.02) for _ in range(39)]
+    gaps[10] = gaps[30] = 2.0
+    pcap = make_icmp_pcap(tmp_path / "lost.pcap", "10.0.0.5", "10.0.0.1", gaps)
+    (flow,) = ReplaySource(pcap).flows()
+    assert CoverTrace().analyze(flow) is None
 
 
 def test_normal_uneven_pings_quiet(tmp_path):
@@ -289,6 +315,25 @@ def test_threshold_never_below_floor(tmp_path):
 
 
 # --- Settings tests ---
+
+
+@pytest.mark.parametrize(
+    ("gaps", "setting", "value"),
+    [
+        ([0.9998, 1.0002] * 12, "icmp_exact_cv", 0.0001),
+        ([0.1, 0.5] * 12, "icmp_min_cv", 0.8),
+    ],
+)
+def test_icmp_cv_settings_change_behaviour(
+    tmp_path: Path, gaps: list[float], setting: str, value: float
+) -> None:
+    pcap = make_icmp_pcap(tmp_path / "cv.pcap", "10.0.0.5", "10.0.0.1", gaps)
+    (flow,) = ReplaySource(pcap).flows()
+    assert CoverTrace().analyze(flow) is not None
+
+    config_path = tmp_path / "settings.toml"
+    config_path.write_text(f"{setting} = {value}\n", encoding="utf-8")
+    assert CoverTrace(load_config(config_path)).analyze(flow) is None
 
 
 def test_icmp_settings_change_behaviour(tmp_path):
