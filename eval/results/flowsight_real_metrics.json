@@ -1,0 +1,203 @@
+{
+  "dataset_type": "real",
+  "data_label": "real",
+  "seed": 42,
+  "threshold_used": 0.5,
+  "feature_names": [
+    "flow_avg_pkt_size_log",
+    "flow_pkt_size_variance",
+    "flow_iat_mean_ms",
+    "flow_burst_ratio"
+  ],
+  "train_windows": 229101,
+  "test_windows": 78087,
+  "train_counts": {
+    "tunnel": 193132,
+    "benign": 35969
+  },
+  "test_counts": {
+    "tunnel": 53802,
+    "benign": 24285
+  },
+  "metrics": {
+    "tp": 53802,
+    "fp": 0,
+    "fn": 0,
+    "tn": 24285,
+    "precision": 1.0,
+    "precision_raw": "53802/53802",
+    "recall": 1.0,
+    "recall_raw": "53802/53802",
+    "f1": 1.0,
+    "f1_raw": "107604/107604",
+    "false_alarm_rate": 0.0,
+    "false_alarm_rate_raw": "0/24285",
+    "roc_auc": 1.0
+  },
+  "train_captures": [
+    "data/cic-bell-dns-exf-2021/benign/Benign/benign_1.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_audio.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_compressed.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_image.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_text.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_video.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_exe.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_image.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_text.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_video.pcap",
+    "data/test/benign_dns_generated.pcap",
+    "data/test/tunnel_dns_tool.pcap"
+  ],
+  "test_captures": [
+    "data/cic-bell-dns-exf-2021/benign/Benign/benign_2.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_exe.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_audio.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_compressed.pcap"
+  ],
+  "captures": [
+    {
+      "capture": "data/cic-bell-dns-exf-2021/benign/Benign/benign_1.pcap",
+      "pcap_name": "benign_1.pcap",
+      "provenance": "generated_benign",
+      "tunnel_windows": 0,
+      "benign_windows": 35853,
+      "window_count": 35853,
+      "split": "train"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/benign/Benign/benign_2.pcap",
+      "pcap_name": "benign_2.pcap",
+      "provenance": "generated_benign",
+      "tunnel_windows": 0,
+      "benign_windows": 24285,
+      "window_count": 24285,
+      "split": "test"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_audio.pcap",
+      "pcap_name": "heavy_audio.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 37361,
+      "benign_windows": 0,
+      "window_count": 37361,
+      "split": "train"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_compressed.pcap",
+      "pcap_name": "heavy_compressed.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 30011,
+      "benign_windows": 0,
+      "window_count": 30011,
+      "split": "train"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_exe.pcap",
+      "pcap_name": "heavy_exe.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 39799,
+      "benign_windows": 0,
+      "window_count": 39799,
+      "split": "test"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_image.pcap",
+      "pcap_name": "heavy_image.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 41246,
+      "benign_windows": 0,
+      "window_count": 41246,
+      "split": "train"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_text.pcap",
+      "pcap_name": "heavy_text.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 26357,
+      "benign_windows": 0,
+      "window_count": 26357,
+      "split": "train"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_video.pcap",
+      "pcap_name": "heavy_video.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 44089,
+      "benign_windows": 0,
+      "window_count": 44089,
+      "split": "train"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/light/Attacks/light_audio.pcap",
+      "pcap_name": "light_audio.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 4132,
+      "benign_windows": 0,
+      "window_count": 4132,
+      "split": "test"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/light/Attacks/light_compressed.pcap",
+      "pcap_name": "light_compressed.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 9871,
+      "benign_windows": 0,
+      "window_count": 9871,
+      "split": "test"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/light/Attacks/light_exe.pcap",
+      "pcap_name": "light_exe.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 6454,
+      "benign_windows": 0,
+      "window_count": 6454,
+      "split": "train"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/light/Attacks/light_image.pcap",
+      "pcap_name": "light_image.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 445,
+      "benign_windows": 0,
+      "window_count": 445,
+      "split": "train"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/light/Attacks/light_text.pcap",
+      "pcap_name": "light_text.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 2436,
+      "benign_windows": 0,
+      "window_count": 2436,
+      "split": "train"
+    },
+    {
+      "capture": "data/cic-bell-dns-exf-2021/light/Attacks/light_video.pcap",
+      "pcap_name": "light_video.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 4732,
+      "benign_windows": 0,
+      "window_count": 4732,
+      "split": "train"
+    },
+    {
+      "capture": "data/test/benign_dns_generated.pcap",
+      "pcap_name": "benign_dns_generated.pcap",
+      "provenance": "generated_benign",
+      "tunnel_windows": 0,
+      "benign_windows": 116,
+      "window_count": 116,
+      "split": "train"
+    },
+    {
+      "capture": "data/test/tunnel_dns_tool.pcap",
+      "pcap_name": "tunnel_dns_tool.pcap",
+      "provenance": "tool_generated",
+      "tunnel_windows": 1,
+      "benign_windows": 0,
+      "window_count": 1,
+      "split": "train"
+    }
+  ]
+}

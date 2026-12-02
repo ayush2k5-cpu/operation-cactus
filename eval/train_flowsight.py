@@ -12,6 +12,7 @@ import argparse
 import csv
 import io
 import json
+import logging
 import random
 import sys
 from collections import defaultdict
@@ -20,12 +21,12 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
 from sklearn.preprocessing import StandardScaler
 
 from capture.replay import ReplaySource
 from eval.labels import find_labels_file, load_labels
 from eval.metrics import (
-    auc,
     f1,
     false_alarm_rate,
     false_alarms,
@@ -292,7 +293,7 @@ def train_and_evaluate(
     rec = recall(y_true, y_pred)
     f1_res = f1(y_true, y_pred)
     far = false_alarm_rate(y_true, y_pred)
-    roc_auc = auc(y_true, y_prob)
+    roc_auc = float(roc_auc_score(y_test, y_prob)) if len(np.unique(y_test)) > 1 else None
 
     model_payload = {
         "model_type": "logistic_regression",
@@ -434,6 +435,7 @@ def write_artifacts(
 
 
 def main(argv: list[str] | None = None) -> int:
+    logging.getLogger("capture.replay").setLevel(logging.ERROR)
     parser = argparse.ArgumentParser(
         prog="eval.train_flowsight",
         description="Build FlowSight training windows by capture and train Logistic Regression.",

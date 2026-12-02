@@ -1,0 +1,54 @@
+{
+  "model_type": "logistic_regression",
+  "feature_names": [
+    "flow_avg_pkt_size_log",
+    "flow_pkt_size_variance",
+    "flow_iat_mean_ms",
+    "flow_burst_ratio"
+  ],
+  "scaler_mean": [
+    4.5414963042353085,
+    16.76035422488052,
+    599.2201904855131,
+    0.08738806923611175
+  ],
+  "scaler_scale": [
+    0.05328844838125832,
+    39.06346307995174,
+    340.45277806778756,
+    0.206372238930526
+  ],
+  "coef": [
+    1.6355280499398785,
+    -1.7612059449419433,
+    -0.11848949052588606,
+    -5.233872906913928
+  ],
+  "intercept": 5.537426982759876,
+  "window_seconds": 60.0,
+  "burst_limit_ms": 100.0,
+  "min_packets": 20,
+  "score_cut": 0.5,
+  "seed": 42,
+  "dataset_type": "real",
+  "train_captures": [
+    "data/cic-bell-dns-exf-2021/benign/Benign/benign_1.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_audio.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_compressed.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_image.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_text.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_video.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_exe.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_image.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_text.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_video.pcap",
+    "data/test/benign_dns_generated.pcap",
+    "data/test/tunnel_dns_tool.pcap"
+  ],
+  "test_captures": [
+    "data/cic-bell-dns-exf-2021/benign/Benign/benign_2.pcap",
+    "data/cic-bell-dns-exf-2021/heavy/Attacks/heavy_exe.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_audio.pcap",
+    "data/cic-bell-dns-exf-2021/light/Attacks/light_compressed.pcap"
+  ]
+}
