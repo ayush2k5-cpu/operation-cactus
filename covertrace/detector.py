@@ -38,6 +38,8 @@ class CoverTraceConfig:
     baseline_floor: float = 3.0
     baseline_sigma: float = 3.0
     baseline_min_labels: int = 50
+    icmp_exact_cv: float = 0.0005
+    icmp_min_cv: float = 0.1
 
 
 def load_config(path: str | Path = SETTINGS_PATH) -> CoverTraceConfig:
@@ -107,6 +109,8 @@ class CoverTrace:
                     min_pings=c.icmp_min_pings,
                     num_bins=c.icmp_num_bins,
                     chi_square_threshold=c.icmp_chi_square_threshold,
+                    icmp_exact_cv=c.icmp_exact_cv,
+                    icmp_min_cv=c.icmp_min_cv,
                 )
             ),
         ]
