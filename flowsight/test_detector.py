@@ -1,3 +1,7 @@
+import json
+import logging
+import math
+
 import pytest
 from scapy.layers.inet import IP, UDP
 from scapy.layers.l2 import Ether
@@ -130,9 +134,106 @@ def test_missing_settings_file_gives_working_defaults(tmp_path):
 )
 def test_settings_file_changes_behaviour(tmp_path, line):
     settings = tmp_path / "settings.toml"
-    settings.write_text(line + "\n", encoding="utf-8")
+    settings.write_text(f'model_path = ""\n{line}\n', encoding="utf-8")
     flows = long_flow(tmp_path / "a.pcap", gap=0.05)
-    baseline = run(FlowSight(FlowSightConfig()), flows)
+    baseline = run(FlowSight(FlowSightConfig(model_path="")), flows)
     assert [d.score for d in baseline] == [1.0]
     changed = run(FlowSight(load_config(settings)), flows)
     assert [d.score for d in changed] != [1.0]
+
+
+def _write_test_model(path):
+    payload = {
+        "model_type": "logistic_regression",
+        "feature_names": [
+            "flow_avg_pkt_size_log",
+            "flow_pkt_size_variance",
+            "flow_iat_mean_ms",
+            "flow_burst_ratio",
+        ],
+        # Reasonable centering and direction matching tunnel (small size, low var, low IAT, high burst)
+        "scaler_mean": [5.0, 5000.0, 1500.0, 0.3],
+        "scaler_scale": [0.8, 10000.0, 2000.0, 0.3],
+        "coef": [-1.8, -1.2, -1.5, 1.4],
+        "intercept": 0.1,
+    }
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def test_classifier_scores_probability_and_respects_threshold_and_episodes(tmp_path):
+    model_path = _write_test_model(tmp_path / "model.json")
+    detector = FlowSight(FlowSightConfig(model_path=str(model_path)))
+
+    # Single long flow tunnel is detected with classifier label and sigmoid probability
+    found = run(detector, long_flow(tmp_path / "tun.pcap", gap=0.05))
+    assert len(found) == 1
+    det = found[0]
+    assert det.source == "flowsight"
+    assert det.label == "classifier-logreg"
+    assert det.threshold_used == 0.5
+    assert 0.5 <= det.score < 1.0
+
+    # Verify exact hand-computed logistic score matches Detection.score
+    mean = [5.0, 5000.0, 1500.0, 0.3]
+    scale = [0.8, 10000.0, 2000.0, 0.3]
+    coef = [-1.8, -1.2, -1.5, 1.4]
+    names = [
+        "flow_avg_pkt_size_log",
+        "flow_pkt_size_variance",
+        "flow_iat_mean_ms",
+        "flow_burst_ratio",
+    ]
+    z = 0.1 + sum(w * ((det.features[n] - m) / s) for n, m, s, w in zip(names, mean, scale, coef))
+    assert det.score == pytest.approx(1.0 / (1.0 + math.exp(-z)), rel=1e-9)
+
+    # Human-paced benign traffic stays below 0.5
+    gaps = [0.3, 4.1, 1.2, 7.5, 0.6, 2.2, 9.0, 1.1]
+    pkts, t = [], 0.0
+    for i in range(40):
+        t += gaps[i % len(gaps)]
+        pkts.append(pkt(T0 + t, BENIGN, 50000 + i, size=600))
+    assert run(detector, flows_of(tmp_path / "ben.pcap", pkts)) == []
+
+    # Episode suppression and quiet-window reset still apply in classifier mode
+    ep_det = FlowSight(FlowSightConfig(model_path=str(model_path)))
+    first = many_flows(tmp_path / "ep1.pcap", n=100, gap=0.05)
+    second = many_flows(tmp_path / "ep2.pcap", n=40, gap=0.05, start=200.0)
+    assert len(run(ep_det, first)) == 1
+    assert len(run(ep_det, second)) == 1
+
+
+def test_missing_model_file_falls_back_to_rule_scorer_with_warning(tmp_path, caplog):
+    missing = tmp_path / "does_not_exist.json"
+    with caplog.at_level(logging.WARNING, logger="flowsight.detector"):
+        detector = FlowSight(FlowSightConfig(model_path=str(missing)))
+
+    assert any("falling back to rule scorer" in rec.message for rec in caplog.records)
+    assert str(missing) in caplog.text
+
+    found = run(detector, long_flow(tmp_path / "a.pcap", gap=0.05))
+    assert len(found) == 1
+    assert found[0].label == "rule-small-regular-packets"
+    assert found[0].score == 1.0
+
+
+def test_invalid_model_file_falls_back_safely_with_warning(tmp_path, caplog):
+    bad = tmp_path / "bad_model.json"
+    bad.write_text("{not valid json", encoding="utf-8")
+    with caplog.at_level(logging.WARNING, logger="flowsight.detector"):
+        detector = FlowSight(FlowSightConfig(model_path=str(bad)))
+
+    assert any("falling back to rule scorer" in rec.message for rec in caplog.records)
+    found = run(detector, long_flow(tmp_path / "a.pcap", gap=0.05))
+    assert len(found) == 1
+    assert found[0].label == "rule-small-regular-packets"
+
+
+def test_settings_toml_loads_classifier_model_path(tmp_path):
+    model_path = _write_test_model(tmp_path / "model.json")
+    settings = tmp_path / "settings.toml"
+    settings.write_text(f'model_path = "{model_path.as_posix()}"\n', encoding="utf-8")
+    detector = FlowSight(load_config(settings))
+    found = run(detector, long_flow(tmp_path / "a.pcap", gap=0.05))
+    assert len(found) == 1
+    assert found[0].label == "classifier-logreg"
