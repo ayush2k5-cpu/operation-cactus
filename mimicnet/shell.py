@@ -15,9 +15,9 @@ import time
 from datetime import UTC, datetime
 
 BANNERS = [
-    "SSH-like service (lab honeypot, not SSH)",
-    "SSH-like service (lab sandbox, not SSH)",
-    "SSH-like service (lab responder, not SSH)",
+    "Welcome to the SSH-like service",
+    "SSH-like terminal ready",
+    "Connected to the SSH-like console",
 ]
 BANNER = BANNERS[0]
 
@@ -99,10 +99,9 @@ def main() -> None:
     seed = int(os.environ.get("GKMKB_BANNER_SEED", "0"))
     delay_min = float(os.environ.get("GKMKB_DELAY_MIN", "0"))
     delay_max = float(os.environ.get("GKMKB_DELAY_MAX", "0"))
-    banner = pick_banner(seed)
     shell = SshLikeShell(
         os.environ["GKMKB_ATTACKER"],
-        banner=banner,
+        banner=os.environ.get("GKMKB_BANNER", BANNER),
         delay_range=(delay_min, delay_max),
         seed=seed,
     )
