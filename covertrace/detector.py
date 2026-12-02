@@ -27,6 +27,7 @@ class CoverTraceConfig:
     min_queries: int = 20
     score_span: float = 1.5
     skip_suffixes: list[str] = field(default_factory=list)
+    episode_raise_score: float = 0.7
     shape_min_name_len: int = 50
     shape_txt_null_ratio: float = 0.5
     shape_burst_count: int = 20
@@ -125,6 +126,7 @@ class CoverTrace:
         )
         self._flagged: dict[tuple[str, str], datetime] = {}
         self._last_seen: dict[tuple[str, str], datetime] = {}
+        self._episode_score: dict[tuple[str, str], float] = {}
         self._count = 0
         self._rules: list[Rule] = []
         self._skip_suffixes = [s.strip(".").lower() for s in c.skip_suffixes]
@@ -162,7 +164,10 @@ class CoverTrace:
         skipped = self._is_skipped(flow)
         update_seen = (flow.dns_queries and not skipped) or bool(flow.icmp_ts)
 
-        if self._check_episode(key, now):
+        in_episode = self._check_episode(key, now)
+        # a flag below the raise score may be replaced once by one at or above it
+        weak = in_episode and self._episode_score[key] < self.config.episode_raise_score
+        if in_episode and not weak:
             if update_seen:
                 self._last_seen[key] = now
             return None
@@ -173,6 +178,7 @@ class CoverTrace:
         for rule in self._rules:
             if _matches_rule(rule, flow):
                 self._flagged[key] = now
+                self._episode_score[key] = 1.0
                 self._count += 1
                 return Detection(
                     detection_id=f"covertrace-{self._count:04d}",
@@ -189,23 +195,32 @@ class CoverTrace:
         if skipped:
             return None
 
-        if flow.dns_queries and key not in self._flagged:
-            for q in flow.dns_queries:
-                label = q.qname.split(".")[0]
-                if label:
-                    self._baseline.update(now, shannon_entropy(label))
-
+        # judged against what was learned before this flow, so traffic cannot set its own limit
         self._entropy_detector.config.entropy_threshold = self._baseline.threshold
+        if weak:
+            for checker in self._checkers:
+                checker._flagged.discard(key)
 
         found = [d for checker in self._checkers if (d := checker.analyze(flow)) is not None]
         if not found:
+            if not weak:
+                self._learn(flow, now)
+            return None
+        best = max(found, key=lambda d: d.score)
+        if weak and best.score < self.config.episode_raise_score:
             return None
         self._flagged[key] = now
+        self._episode_score[key] = best.score
         self._count += 1
-        best = max(found, key=lambda d: d.score)
         features: dict[str, float] = {}
         for d in found:
             features.update(d.features)
         return best.model_copy(
             update={"detection_id": f"covertrace-{self._count:04d}", "features": features}
         )
+
+    def _learn(self, flow: FlowRecord, now: datetime) -> None:
+        for q in flow.dns_queries:
+            label = q.qname.split(".")[0]
+            if label:
+                self._baseline.update(now, shannon_entropy(label))
