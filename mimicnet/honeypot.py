@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from contracts.models import Alert, HoneypotSession, SessionEvent
-from mimicnet.shell import SCRIPTED_ATTACKER, SshLikeShell, pick_banner
+from mimicnet.shell import BANNERS, SCRIPTED_ATTACKER, SshLikeShell, pick_banner
 
 SERVICE = "ssh-like"
 SHELL_SOURCE = Path(__file__).with_name("shell.py")
@@ -27,6 +27,16 @@ class EngageBusy(RuntimeError):
 
 class EngageError(RuntimeError):
     pass
+
+
+def _banners_from_env() -> list[str]:
+    raw = os.getenv("HONEYPOT_BANNERS")
+    if raw is None:
+        return BANNERS.copy()
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("HONEYPOT_BANNERS must be a non-empty JSON list of strings") from exc
 
 
 @dataclass(frozen=True)
@@ -49,6 +59,15 @@ class Settings:
     delay_max_s: float = field(
         default_factory=lambda: float(os.getenv("HONEYPOT_DELAY_MAX_S", "0"))
     )
+    banners: list[str] = field(default_factory=_banners_from_env)
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.banners, list)
+            or not self.banners
+            or not all(isinstance(banner, str) for banner in self.banners)
+        ):
+            raise ValueError("HONEYPOT_BANNERS must be a non-empty JSON list of strings")
 
 
 _running = threading.Lock()
@@ -104,7 +123,7 @@ def play(alert_id: str, commands: list[str] = SCRIPTED_ATTACKER, settings: Setti
     started = datetime.now(UTC)
     events = SshLikeShell(
         settings.attacker_addr,
-        banner=pick_banner(seed),
+        banner=pick_banner(seed, settings.banners),
         delay_range=(settings.delay_min_s, settings.delay_max_s),
         seed=seed,
     ).run(commands)
@@ -135,6 +154,7 @@ def engage(
             environment={
                 "GKMKB_ATTACKER": settings.attacker_addr,
                 "GKMKB_SCRIPT": json.dumps(commands),
+                "GKMKB_BANNER": pick_banner(seed, settings.banners),
                 "GKMKB_BANNER_SEED": str(seed),
                 "GKMKB_DELAY_MIN": str(settings.delay_min_s),
                 "GKMKB_DELAY_MAX": str(settings.delay_max_s),

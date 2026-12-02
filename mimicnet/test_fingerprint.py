@@ -6,11 +6,16 @@ the configured list. Delay range wiring is verified structurally.
 """
 
 import json
+import os
+import subprocess
+import sys
 from datetime import UTC, datetime
+
+import pytest
 
 from contracts.models import Alert, Entity
 from mimicnet.honeypot import Settings, engage, play
-from mimicnet.shell import BANNERS, SshLikeShell, pick_banner
+from mimicnet.shell import BANNERS, SshLikeShell, main, pick_banner
 
 
 def test_different_seeds_different_banners():
@@ -27,11 +32,7 @@ def test_same_seed_same_banner():
 
 
 def test_banner_grab_probe():
-    """A banner-grab probe (connect then disconnect) gets a banner from the list.
-
-    This is the defended probe: the banner varies per seed, so a simple string
-    comparison cannot fingerprint the honeypot across sessions.
-    """
+    """A banner-grab probe gets a banner from the list."""
     seen = set()
     for seed in range(10):
         banner = pick_banner(seed)
@@ -42,6 +43,37 @@ def test_banner_grab_probe():
         assert shell.events[0]["data"]["banner"] == banner
         seen.add(banner)
     assert len(seen) >= 2, "Probe should see varying banners across seeds"
+
+
+def test_default_banner_wording(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HONEYPOT_BANNERS", raising=False)
+    banners = Settings().banners
+    assert banners == BANNERS
+    assert len(banners) == 3
+    for banner in banners:
+        assert "SSH-like" in banner
+        assert all(word not in banner.lower() for word in ("honeypot", "lab", "sandbox", "not ssh"))
+
+
+@pytest.mark.parametrize("value", ["[]", "[", '"banner"', "[1]"])
+def test_invalid_banner_setting(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv("HONEYPOT_BANNERS", value)
+    with pytest.raises(
+        ValueError, match="HONEYPOT_BANNERS must be a non-empty JSON list of strings"
+    ):
+        Settings()
+
+
+def test_shell_main_defaults_to_first_banner(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("GKMKB_BANNER", raising=False)
+    monkeypatch.setenv("GKMKB_BANNER_SEED", "0")
+    monkeypatch.setenv("GKMKB_ATTACKER", "192.0.2.9")
+    monkeypatch.setenv("GKMKB_SCRIPT", '["exit"]')
+    main()
+    connect = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert connect["data"]["banner"] == BANNERS[0]
 
 
 def test_play_uses_seeded_banner():
@@ -87,7 +119,9 @@ ALERT = Alert(
 class _FakeContainer:
     id = "fake-fp"
 
-    def __init__(self):
+    def __init__(self, command: list[str], environment: dict[str, str]):
+        self.command = command
+        self.environment = environment
         self.removed = False
 
     def start(self):
@@ -97,8 +131,10 @@ class _FakeContainer:
         return {"StatusCode": 0}
 
     def logs(self, stdout=True, stderr=False):
-        events = SshLikeShell("192.0.2.50").run(["whoami", "exit"])
-        return "\n".join(json.dumps(e) for e in events).encode()
+        return subprocess.check_output(
+            [sys.executable, *self.command[1:]],
+            env={**os.environ, **self.environment},
+        )
 
     def remove(self, force=False):
         self.removed = True
@@ -111,14 +147,26 @@ class _FakeClient:
 
     def create(self, image, command, **opts):
         self.opts = opts
-        return _FakeContainer()
+        return _FakeContainer(command, opts["environment"])
 
 
-def test_engage_passes_banner_and_delay_env_vars():
-    """engage() sends GKMKB_BANNER_SEED, GKMKB_DELAY_MIN, GKMKB_DELAY_MAX to the container."""
+def test_custom_banners_used_in_play_and_engage(monkeypatch: pytest.MonkeyPatch) -> None:
+    banners = ["Custom SSH-like greeting", "Custom SSH-like terminal"]
+    monkeypatch.setenv("HONEYPOT_BANNERS", json.dumps(banners))
+    settings = Settings(banner_seed=7)
+    expected = pick_banner(7, banners)
+
+    assert play(ALERT.alert_id, settings=settings).events[0].data["banner"] == expected
+    client = _FakeClient()
+    session = engage(ALERT, settings=settings, client=client)
+    assert client.opts["environment"]["GKMKB_BANNER"] == expected
+    assert session.events[0].data["banner"] == expected
+
+
+def test_engage_passes_seed_and_delay_env_vars():
     client = _FakeClient()
     settings = Settings(banner_seed=7, delay_min_s=0.05, delay_max_s=0.3)
-    engage(ALERT, settings=settings, client=client)
+    engage(ALERT, commands=[], settings=settings, client=client)
     env = client.opts["environment"]
     assert env["GKMKB_BANNER_SEED"] == "7"
     assert env["GKMKB_DELAY_MIN"] == "0.05"

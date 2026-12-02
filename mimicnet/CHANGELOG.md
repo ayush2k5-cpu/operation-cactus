@@ -19,12 +19,13 @@ scenarios were tested. Every entry has evidence (test names, commit hashes).
 - **Settings wiring** (`honeypot.py`): three new settings — `banner_seed`,
   `delay_min_s`, `delay_max_s` — backed by environment variables. Both `play()`
   and `engage()` resolve the seed, pick the banner, and pass the delay to the
-  shell. The container receives `GKMKB_BANNER_SEED`, `GKMKB_DELAY_MIN`, and
-  `GKMKB_DELAY_MAX` as env vars.
+  shell. `HONEYPOT_BANNERS` accepts a non-empty JSON list of strings. The
+  container receives the host's selected text in `GKMKB_BANNER` and uses
+  `GKMKB_BANNER_SEED`, `GKMKB_DELAY_MIN`, and `GKMKB_DELAY_MAX` for response delays.
 
 ### Defended probes
-- **Banner grab: DEFENDED.** The banner varies per seed, so a simple string
-  comparison cannot fingerprint the honeypot across sessions.
+- **Banner grab: PARTLY DEFENDED:** banner varies per seed; the command replies
+  are unchanged and can still identify the service.
 - **Timing analysis: NOT DEFENDED.** A small delay is added but its effectiveness
   has not been measured. Until measured, timing stays "not defended".
 - **TLS fingerprint: NOT DEFENDED.** No TLS in the SSH-like shell.
@@ -41,8 +42,7 @@ delay on exit commands (acceptable — mimics processing time), default delay
 (0,0) backward-compatible, FakeContainer tests unaffected by banner change.
 
 ### Design decisions
-- **Three banners, all say "not SSH"**: the spec and all docs require "SSH-like"
-  honesty. The variation is enough to break trivial banner-grab fingerprinting.
+- **Three default banners**: each identifies the service as "SSH-like".
 - **Seeded PRNG for reproducibility**: the same seed always gives the same banner,
   which makes demo runs and debugging deterministic.
 - **Default delay (0, 0)**: no delay unless explicitly configured, so existing
@@ -50,9 +50,11 @@ delay on exit commands (acceptable — mimics processing time), default delay
 - **Random seed when None**: when `banner_seed` is not set, each session gets a
   random seed from `random.randrange(2**32)`, giving a random banner per session.
 
-### Tests (8 total)
+### Tests
 - Banner: different seeds → different banners, same seed → same banner
 - Probe: banner-grab probe sees banners from the list, sees variation
 - Wiring: play() uses seeded banner, play() across seeds gives variation,
-  engage() passes env vars to container
+  engage() passes the selected banner to the container, and the shell logs it
+- Settings: default banner wording, custom banners for play() and engage(), and
+  invalid banner settings
 - Delay: delay_range wired, default is zero
