@@ -1,6 +1,7 @@
 window_seconds = 60.0
 entropy_threshold = 3.5
 min_queries = 20
+episode_raise_score = 0.7
 score_span = 1.5
 skip_suffixes = [".local", ".arpa", "cloudfront.net", "akamaiedge.net"]
 shape_min_name_len = 50
