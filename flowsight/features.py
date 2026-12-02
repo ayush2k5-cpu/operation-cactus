@@ -9,6 +9,13 @@ Paper 1 feature names are preserved (FlowSightSpec § Features, US 30).
 
 import math
 
+FLOWSIGHT_FEATURE_NAMES: tuple[str, ...] = (
+    "flow_avg_pkt_size_log",
+    "flow_pkt_size_variance",
+    "flow_iat_mean_ms",
+    "flow_burst_ratio",
+)
+
 
 def flow_avg_pkt_size_log(pkt_sizes: list[int]) -> float:
     """Natural log of the mean packet size in the window.

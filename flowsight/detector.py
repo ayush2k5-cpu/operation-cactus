@@ -59,31 +59,14 @@ class FlowSight:
         self._count = 0
 
     def analyze(self, flow: FlowRecord) -> Detection | None:
-        key = (flow.src_ip, flow.dst_ip)
-        new = self._packet_times(flow)
-        if not new:
+        updated = self._update_window(flow)
+        if updated is None:
             return None
-        events = self._events[key]
-        # a full quiet window ends the episode
-        if events and new[0][0] - max(t for t, _ in events) >= self._window:
-            events.clear()
+        key, quiet_reset, newest, features, pkt_count = updated
+        if quiet_reset:
             self._flagged.discard(key)
-        events.extend(new)
-        events.sort(key=lambda e: e[0])
-        newest = events[-1][0]
-        events[:] = [(t, size) for t, size in events if newest - t <= self._window]
-        if key in self._flagged or len(events) < max(self.config.min_packets, 2):
+        if key in self._flagged or features is None:
             return None
-        sizes = [size for _, size in events]
-        iat_ms = [
-            (b[0] - a[0]).total_seconds() * 1000 for a, b in zip(events, events[1:], strict=False)
-        ]
-        features = {
-            "flow_avg_pkt_size_log": flow_avg_pkt_size_log(sizes),
-            "flow_pkt_size_variance": flow_pkt_size_variance(sizes),
-            "flow_iat_mean_ms": flow_iat_mean_ms(iat_ms),
-            "flow_burst_ratio": flow_burst_ratio(iat_ms, self.config.burst_limit_ms),
-        }
         score = self._score(features)
         if score < self.config.score_cut:
             return None
@@ -97,9 +80,53 @@ class FlowSight:
             ts=newest,
             score=score,
             label="rule-small-regular-packets",
-            features={**features, "packet_count": float(len(events))},
+            features={**features, "packet_count": float(pkt_count)},
             threshold_used=self.config.score_cut,
         )
+
+    def window_features(self, flow: FlowRecord) -> dict[str, float] | None:
+        """Update per-Entity window for *flow* and return the 4 features, or None if < min_packets.
+
+        Uses the exact same packet timestamp reconstruction, quiet-window reset, and
+        sliding-window trimming as ``analyze`` without Episode suppression, so dataset
+        building matches live replay.
+        """
+        updated = self._update_window(flow)
+        if updated is None:
+            return None
+        _, _, _, features, _ = updated
+        return features
+
+    def _update_window(
+        self, flow: FlowRecord
+    ) -> tuple[tuple[str, str], bool, datetime, dict[str, float] | None, int] | None:
+        key = (flow.src_ip, flow.dst_ip)
+        new = self._packet_times(flow)
+        if not new:
+            return None
+        events = self._events[key]
+        quiet_reset = False
+        # a full quiet window ends the episode
+        if events and new[0][0] - max(t for t, _ in events) >= self._window:
+            events.clear()
+            quiet_reset = True
+        events.extend(new)
+        events.sort(key=lambda e: e[0])
+        newest = events[-1][0]
+        events[:] = [(t, size) for t, size in events if newest - t <= self._window]
+        if len(events) < max(self.config.min_packets, 2):
+            return key, quiet_reset, newest, None, len(events)
+        sizes = [size for _, size in events]
+        iat_ms = [
+            (b[0] - a[0]).total_seconds() * 1000 for a, b in zip(events, events[1:], strict=False)
+        ]
+        features = {
+            "flow_avg_pkt_size_log": flow_avg_pkt_size_log(sizes),
+            "flow_pkt_size_variance": flow_pkt_size_variance(sizes),
+            "flow_iat_mean_ms": flow_iat_mean_ms(iat_ms),
+            "flow_burst_ratio": flow_burst_ratio(iat_ms, self.config.burst_limit_ms),
+        }
+        return key, quiet_reset, newest, features, len(events)
 
     @staticmethod
     def _packet_times(flow: FlowRecord) -> list[tuple[datetime, int]]:
