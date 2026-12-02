@@ -97,3 +97,16 @@ scenarios were tested. Every entry has evidence (test names, commit hashes).
 - Baseline: two-normals different outcomes, flagged entity excluded, static limit,
   floor enforcement
 - Settings: chi-square threshold override
+
+---
+
+## ICMP timing false alarms on ordinary pings
+
+- Trim the smallest and largest 10% of gaps after timestamp deduplication to
+  remove outliers such as lost pings.
+- Score gaps with a coefficient of variation below `icmp_exact_cv` (0.0005) as
+  a single cluster. Keep other gaps below `icmp_min_cv` (0.1) quiet. Apply the
+  existing chi-square test and threshold to the remaining cases.
+- Regression tests cover exponential and Gaussian jitter for seeds 0 through
+  99, two lost pings, exact and two-level patterns, and TOML overrides of both
+  settings.
