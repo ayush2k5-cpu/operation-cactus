@@ -6,6 +6,7 @@ environment variable and the shell prints its events as JSON lines to the contai
 
 import json
 import os
+import random
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from contracts.models import Alert, HoneypotSession, SessionEvent
-from mimicnet.shell import SCRIPTED_ATTACKER, SshLikeShell
+from mimicnet.shell import BANNERS, SCRIPTED_ATTACKER, SshLikeShell, pick_banner
 
 SERVICE = "ssh-like"
 SHELL_SOURCE = Path(__file__).with_name("shell.py")
@@ -28,6 +29,16 @@ class EngageError(RuntimeError):
     pass
 
 
+def _banners_from_env() -> list[str]:
+    raw = os.getenv("HONEYPOT_BANNERS")
+    if raw is None:
+        return BANNERS.copy()
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("HONEYPOT_BANNERS must be a non-empty JSON list of strings") from exc
+
+
 @dataclass(frozen=True)
 class Settings:
     image: str = field(default_factory=lambda: os.getenv("HONEYPOT_IMAGE", "python:3.12-slim"))
@@ -37,6 +48,26 @@ class Settings:
     attacker_addr: str = field(
         default_factory=lambda: os.getenv("HONEYPOT_ATTACKER_ADDR", "192.0.2.50")
     )
+    banner_seed: int | None = field(
+        default_factory=lambda: (
+            int(v) if (v := os.getenv("HONEYPOT_BANNER_SEED")) is not None else None
+        )
+    )
+    delay_min_s: float = field(
+        default_factory=lambda: float(os.getenv("HONEYPOT_DELAY_MIN_S", "0"))
+    )
+    delay_max_s: float = field(
+        default_factory=lambda: float(os.getenv("HONEYPOT_DELAY_MAX_S", "0"))
+    )
+    banners: list[str] = field(default_factory=_banners_from_env)
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.banners, list)
+            or not self.banners
+            or not all(isinstance(banner, str) for banner in self.banners)
+        ):
+            raise ValueError("HONEYPOT_BANNERS must be a non-empty JSON list of strings")
 
 
 _running = threading.Lock()
@@ -79,11 +110,23 @@ def _session(alert_id: str, container_id: str, started: datetime, events: list[d
     )
 
 
+def _resolve_seed(settings: Settings) -> int:
+    if settings.banner_seed is not None:
+        return settings.banner_seed
+    return random.randrange(2**32)
+
+
 def play(alert_id: str, commands: list[str] = SCRIPTED_ATTACKER, settings: Settings | None = None):
     """Run the commands against the shell in this process. No Docker."""
     settings = settings or Settings()
+    seed = _resolve_seed(settings)
     started = datetime.now(UTC)
-    events = SshLikeShell(settings.attacker_addr).run(commands)
+    events = SshLikeShell(
+        settings.attacker_addr,
+        banner=pick_banner(seed, settings.banners),
+        delay_range=(settings.delay_min_s, settings.delay_max_s),
+        seed=seed,
+    ).run(commands)
     return _session(alert_id, "in-process", started, events)
 
 
@@ -95,6 +138,7 @@ def engage(
 ) -> HoneypotSession:
     """Run the shell in one container, read its events from the logs, remove the container."""
     settings = settings or Settings()
+    seed = _resolve_seed(settings)
     if not _running.acquire(blocking=False):
         raise EngageBusy("a honeypot session is already running; engage refused")
     try:
@@ -110,6 +154,10 @@ def engage(
             environment={
                 "GKMKB_ATTACKER": settings.attacker_addr,
                 "GKMKB_SCRIPT": json.dumps(commands),
+                "GKMKB_BANNER": pick_banner(seed, settings.banners),
+                "GKMKB_BANNER_SEED": str(seed),
+                "GKMKB_DELAY_MIN": str(settings.delay_min_s),
+                "GKMKB_DELAY_MAX": str(settings.delay_max_s),
             },
             network_mode="none",
             mem_limit=settings.memory,

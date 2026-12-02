@@ -10,9 +10,24 @@ attacker GKMKB_ATTACKER and prints one JSON event per line.
 
 import json
 import os
+import random
+import time
 from datetime import UTC, datetime
 
-BANNER = "SSH-like service (lab honeypot, not SSH)"
+BANNERS = [
+    "Welcome to the SSH-like service",
+    "SSH-like terminal ready",
+    "Connected to the SSH-like console",
+]
+BANNER = BANNERS[0]
+
+
+def pick_banner(seed: int, banners: list[str] | None = None) -> str:
+    """Choose a banner deterministically from the seed."""
+    banners = banners if banners is not None else BANNERS
+    return random.Random(seed).choice(banners)
+
+
 TUNNEL_DOMAIN = "t.example.test"
 
 # The scripted attacker: a fixed list the team plays. There is no real attacker.
@@ -36,9 +51,17 @@ EXIT_WORDS = {"exit", "logout"}
 
 
 class SshLikeShell:
-    def __init__(self, attacker_addr: str, banner: str = BANNER):
+    def __init__(
+        self,
+        attacker_addr: str,
+        banner: str = BANNER,
+        delay_range: tuple[float, float] = (0.0, 0.0),
+        seed: int | None = None,
+    ):
         self.attacker_addr = attacker_addr
         self.banner = banner
+        self.delay_range = delay_range
+        self._rng = random.Random(seed)
         self.events: list[dict] = []
 
     def _log(self, type_: str, **data: str) -> None:
@@ -50,6 +73,9 @@ class SshLikeShell:
 
     def feed(self, line: str) -> str | None:
         """Handle one typed line. Returns the reply, or None when the attacker leaves."""
+        lo, hi = self.delay_range
+        if hi > 0:
+            time.sleep(self._rng.uniform(lo, hi))
         line = line.strip()
         if line in EXIT_WORDS:
             self._log("disconnect", reason=line)
@@ -70,7 +96,15 @@ class SshLikeShell:
 
 
 def main() -> None:
-    shell = SshLikeShell(os.environ["GKMKB_ATTACKER"])
+    seed = int(os.environ.get("GKMKB_BANNER_SEED", "0"))
+    delay_min = float(os.environ.get("GKMKB_DELAY_MIN", "0"))
+    delay_max = float(os.environ.get("GKMKB_DELAY_MAX", "0"))
+    shell = SshLikeShell(
+        os.environ["GKMKB_ATTACKER"],
+        banner=os.environ.get("GKMKB_BANNER", BANNER),
+        delay_range=(delay_min, delay_max),
+        seed=seed,
+    )
     for event in shell.run(json.loads(os.environ["GKMKB_SCRIPT"])):
         print(json.dumps(event), flush=True)
 
