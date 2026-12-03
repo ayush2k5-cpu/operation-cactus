@@ -1,0 +1,4 @@
+seed,dataset_name,dataset_type,total_flows,total_covertrace_detections,rule_hits,false_alarms_at_gate
+42,data/demo/hard_benign_dns.pcap,crafted,1,0,0,0
+42,data/eval/benign_dns.pcap,crafted,1,0,0,0
+42,data/test/benign_dns_generated.pcap,real,125,0,0,0
