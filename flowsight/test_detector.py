@@ -134,9 +134,9 @@ def test_missing_settings_file_gives_working_defaults(tmp_path):
 )
 def test_settings_file_changes_behaviour(tmp_path, line):
     settings = tmp_path / "settings.toml"
-    settings.write_text(f'model_path = ""\n{line}\n', encoding="utf-8")
+    settings.write_text(line + "\n", encoding="utf-8")
     flows = long_flow(tmp_path / "a.pcap", gap=0.05)
-    baseline = run(FlowSight(FlowSightConfig(model_path="")), flows)
+    baseline = run(FlowSight(FlowSightConfig()), flows)
     assert [d.score for d in baseline] == [1.0]
     changed = run(FlowSight(load_config(settings)), flows)
     assert [d.score for d in changed] != [1.0]

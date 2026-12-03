@@ -4,9 +4,10 @@ Keeps a sliding window of packets per Entity and pools the packets of all its fl
 tunnel made of one long flow and a tunnel made of many one-packet flows look the same.
 Reads only packet sizes and gaps, never DNS, ICMP or HTTP fields.
 
-Loads the trained Logistic Regression model from ``model_path`` when present and scores
+Uses the rule-based scorer by default (``model_path = None``). When ``model_path`` is set
+(e.g. via ``settings.toml``), loads the trained Logistic Regression JSON model and scores
 windows with its predicted probability; falls back to the rule-based scorer with a warning
-when the model file is missing or unreadable.
+if the configured model file is missing or unreadable.
 """
 
 import json
@@ -31,7 +32,6 @@ from flowsight.settings import FLOWSIGHT_BURST_LIMIT_MS
 log = logging.getLogger(__name__)
 
 SETTINGS_PATH = Path(__file__).with_name("settings.toml")
-DEFAULT_MODEL_PATH = Path(__file__).with_name("model.json")
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,7 @@ class FlowSightConfig:
     max_iat_mean_ms: float = 1000.0
     min_burst_ratio: float = 0.5
     timing_weight: float = 0.6
-    model_path: str | None = str(DEFAULT_MODEL_PATH)
+    model_path: str | None = None
 
 
 def load_model(path: str | Path) -> FlowSightModel:
