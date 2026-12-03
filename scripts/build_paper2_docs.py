@@ -7,10 +7,6 @@ import json
 import sys
 from pathlib import Path
 
-from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Inches, Pt
-
 
 def render_paper2_markdown(data: dict) -> str:
     """Render Paper 2 Markdown using only measured numbers from benchmark JSON."""
@@ -172,7 +168,9 @@ def render_paper2_markdown(data: dict) -> str:
     )
 
 
-def _add_table(doc: Document, headers: list[str], rows: list[list[str]]) -> None:
+def _add_table(doc, headers: list[str], rows: list[list[str]]) -> None:
+    from docx.shared import Pt
+
     table = doc.add_table(rows=1, cols=len(headers))
     table.style = "Table Grid"
     for i, header in enumerate(headers):
@@ -193,6 +191,10 @@ def _add_table(doc: Document, headers: list[str], rows: list[list[str]]) -> None
 
 def build_paper2_docx(md_text: str, figures_dir: Path, docx_path: Path) -> None:
     """Render matching Word (.docx) directly from Paper 2 Markdown and generated PNGs."""
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Inches, Pt
+
     doc = Document()
     normal = doc.styles["Normal"]
     normal.font.name = "Times New Roman"
