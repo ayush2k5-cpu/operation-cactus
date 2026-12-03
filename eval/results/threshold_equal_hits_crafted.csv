@@ -1,0 +1,5 @@
+dataset_type,seed,hits,mode,score_cut,false_alarms,true_negatives,false_alarm_rate,false_alarm_rate_raw,demo_step7_guard
+crafted,42,1,fixed,0.90,0,4,0.0000,0/4,"Demo step 7 (Threshold compare in Console: same traffic, two baselines, two cutoffs) is kept strictly apart and is not reported as an evaluation number."
+crafted,42,1,learned,0.90,0,4,0.0000,0/4,"Demo step 7 (Threshold compare in Console: same traffic, two baselines, two cutoffs) is kept strictly apart and is not reported as an evaluation number."
+crafted,42,0,fixed,1.00,0,4,0.0000,0/4,"Demo step 7 (Threshold compare in Console: same traffic, two baselines, two cutoffs) is kept strictly apart and is not reported as an evaluation number."
+crafted,42,0,learned,1.00,0,4,0.0000,0/4,"Demo step 7 (Threshold compare in Console: same traffic, two baselines, two cutoffs) is kept strictly apart and is not reported as an evaluation number."
