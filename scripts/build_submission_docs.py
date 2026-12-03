@@ -96,9 +96,10 @@ def build_reviewer_response_docx(out_path: Path):
                 # clean bold and html
                 num = parts[0].replace("**", "")
                 comment = parts[1].replace("**", "")
-                action = parts[2].replace("<br>", "\n").replace("`", "")
+                action = parts[2].replace("**", "").replace("<br>", "\n").replace("`", "")
                 loc = (
                     parts[3]
+                    .replace("**", "")
                     .replace("<br>", "\n")
                     .replace("[", "")
                     .replace("]", "")
@@ -358,18 +359,9 @@ def update_paper_docx(out_path: Path):
 
 
 if __name__ == "__main__":
-    revised_paper_path = DOCS_PAPER / REVISED_DOCX_NAME
     response_table_path = DOCS_PAPER / RESPONSE_DOCX_NAME
-
-    update_paper_docx(revised_paper_path)
     build_reviewer_response_docx(response_table_path)
 
-    # Copy directly to Desktop for convenient user access
-    desktop_paper = DESKTOP / REVISED_DOCX_NAME
     desktop_response = DESKTOP / RESPONSE_DOCX_NAME
-
-    shutil.copyfile(str(revised_paper_path), str(desktop_paper))
     shutil.copyfile(str(response_table_path), str(desktop_response))
-
-    print(f"Copied {REVISED_DOCX_NAME} to Desktop: {desktop_paper}")
     print(f"Copied {RESPONSE_DOCX_NAME} to Desktop: {desktop_response}")
