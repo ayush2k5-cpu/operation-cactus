@@ -1,0 +1,3 @@
+# Labels for tunnel_dns_tool.pcap (dnscat2 lab capture, ticket #49, 2026-11-28)
+src_ip,dst_ip,label
+10.77.0.3,10.77.0.2,tunnel

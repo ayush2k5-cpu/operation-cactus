@@ -1,0 +1,7 @@
+dataset_type,data_label,seed,hits,target,threshold,false_alarms,true_negatives,false_alarm_rate,false_alarm_rate_raw
+real,real,42,1,covertrace,0.50,0,1,0.0000,0/1
+real,real,42,1,flowsight,0.80,0,1,0.0000,0/1
+real,real,42,1,gate,0.50,0,1,0.0000,0/1
+real,real,42,0,covertrace,1.00,0,1,0.0000,0/1
+real,real,42,0,flowsight,1.00,0,1,0.0000,0/1
+real,real,42,0,gate,1.00,0,1,0.0000,0/1
