@@ -1,0 +1,3 @@
+seed,dataset_name,dataset_type,domain,total_flows,rule_hits,total_covertrace_detections,max_score,caught_at_gate,limit_note
+42,data/test/tunnel_dns_tool.pcap,real,lab.test,1,0,1,0.5445,no,Limit: approved IoC Rules match only the extracted tunnel domain suffix (t.example.test) or attacker source IP (192.0.2.50) and do not catch a tunnel on a different domain.
+42,seeded_different_domain_tunnel,crafted_multiflow,alt-c2.example.test,10,0,0,0.0000,no,Limit: approved IoC Rules match only the extracted tunnel domain suffix (t.example.test) or attacker source IP (192.0.2.50) and do not catch a tunnel on a different domain.
