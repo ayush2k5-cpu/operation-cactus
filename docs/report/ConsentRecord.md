@@ -18,7 +18,7 @@ Per-capture logging format:
 `<date>, <name> consented to this capture. Personal data check done (hostnames, queried domains, IP addresses removed or file kept out of the repository): yes or no.`
 
 Captures logged to date:
-- None to date. (Real tool-generated and benign laptop captures will be conducted and logged under ticket #49.)
+- 2026-11-28, Bhargav Moray consented to this capture. Personal data check done (hostnames, queried domains, IP addresses removed or file kept out of the repository): yes.
 
 ## Privacy and Ethics Rules
 
