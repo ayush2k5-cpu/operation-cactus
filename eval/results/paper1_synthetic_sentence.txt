@@ -1,0 +1,1 @@
+Synthetic, from the paper: Paper 1's fused 8-feature logistic regression benchmark reported 96.0% accuracy and 0.970 AUC on 1,000 synthetic records; those synthetic figures are prior baseline context only and are never combined with engine or lab capture tables.
