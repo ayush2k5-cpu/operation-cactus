@@ -87,20 +87,20 @@ Detail: `docs/specs/EvalSpec.md` (merged 2026-10-22, tickets #81 to #91).
 ## 8. Honesty ledger (update with every merged PR)
 Full evidence is in `docs/Ledger.md`; this table keeps the states in step with it.
 
-| Capability | State on 2026-11-28 |
+| Capability | State on 2026-12-04 |
 |---|---|
 | Replay capture | Working |
 | C + libpcap capture | Designed (stretch, ADR 0001) |
-| FlowSight | Partial: window features and a rule-based scorer in the pipeline; no classifier, no real-traffic result |
-| CoverTrace | Partial: entry point, settings file and the DNS entropy checker; no other checkers yet |
-| Adaptive thresholds | Designed |
+| FlowSight | Partial: window features and a rule-based scorer by default; trained classifier built but off |
+| CoverTrace | Partial: DNS entropy, DNS shape, ping timing, skip-list and episodes; no HTTP checks |
+| Adaptive thresholds | Partial: learned DNS entropy limit; none for ping timing |
 | Correlation gate | Working (backend tests; the demo alert now rests on two real detectors) |
 | MimicNet honeypot, session recording | Partial: SSH-like shell and `engage` in one locked-down container, tested in CI; scripted attacker only; sessions carry MITRE tags and propose Rules |
 | MITRE mapping | Partial: verified keyword table, tags saved on sessions and shown in the Console; scripted attacker only |
-| Fingerprint evasion | Designed |
-| Rule generation, rule loading, closed-loop rules | Partial: built and tested on crafted data, not measured; unknown match keys and pre-activated Rules are open gaps |
-| Evaluation harness | Partial: labels, metric functions and a runner on crafted pcaps; synthetic data only |
-| Paper 1 baseline retrain, MITRE table verification, consent record | Table verification done and consent record Working; baseline retrain Designed |
+| Fingerprint evasion | Partial: banner variation; timing not defended |
+| Rule generation, rule loading, closed-loop rules | Partial: built and measured on scripted, crafted data; unknown match keys and pre-activated Rules are open gaps |
+| Evaluation harness | Partial: seeded comparison scripts and a draft chapter; real evidence is 1 tunnel and 1 benign capture |
+| Paper 1 baseline retrain, MITRE table verification, consent record | Table verification done and consent record Working; baseline retrain Partial |
 | Backend API, WebSocket, storage | Partial: replay API, live events, REST lists, sessions, Rules endpoints, in-memory store; Mongo store not tested against a real database |
 | Compose stack (Mongo and backend) | Partial: run by hand on one laptop, not on a clean machine |
 | Dashboard | Partial: replay start, live feed, Alerts, Detections, Replays, threshold compare, session view with MITRE tags, Rules view |
