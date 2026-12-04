@@ -1,0 +1,2 @@
+dataset_type,data_label,seed,tool_generated_captures,generated_benign_captures,crafted_captures,train_windows,test_windows,tp,fp,fn,tn,precision,precision_raw,recall,recall_raw,f1,f1_raw,roc_auc
+real,real,42,13,3,0,229101,78087,53802,0,0,24285,1.0000,53802/53802,1.0000,53802/53802,1.0000,107604/107604,1.0000

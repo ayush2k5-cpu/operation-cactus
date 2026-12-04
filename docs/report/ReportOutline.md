@@ -84,10 +84,10 @@ Every number must come from an `eval/` script with a fixed seed and be linked he
 
 | Claim | Capability needed | State | Link |
 |---|---|---|---|
-| CoverTrace precision, recall, F1, ROC/AUC, FPR on benign DNS; static vs adaptive threshold | Real CoverTrace, datasets, `eval/` | Designed | TBD (eval output) |
-| FlowSight same metrics on windows from real tool-generated tunnel captures (not CIC-IDS2017) | Real FlowSight, verified dataset or laptop capture | Designed | TBD |
-| Gate false positives against either detector alone | Real detectors, gate, control pcap | Designed | TBD |
-| Closed loop: detection delta before and after an approved rule | Rules, replay | Designed | TBD |
+| CoverTrace precision, recall, F1, ROC/AUC, FPR on benign DNS; static vs adaptive threshold | Real CoverTrace, datasets, `eval/` | Partial (small samples; adaptive benefit only on a seeded synthetic stream) | `eval/results/threshold_comparison_summary.md` |
+| FlowSight same metrics on windows from real tool-generated tunnel captures (not CIC-IDS2017) | Real FlowSight, verified dataset or laptop capture | Partial (classifier off by default; score is not a detection rate) | `eval/results/flowsight_real_metrics.json` |
+| Gate false positives against either detector alone | Real detectors, gate, control pcap | Working (measurement only; the Gate misses the real `dnscat2` capture at 0.70) | `eval/results/gate_comparison_summary.md` |
+| Closed loop: detection delta before and after an approved rule | Rules, replay | Working (measurement only; scripted attacker; same domain only) | `eval/results/closed_loop_summary.md` |
 | Headline demo (spec section 6) runs from one command on a clean machine | Demo script | Designed | TBD |
 
 Rules for this chapter (`docs/specs/EvalSpec.md`): crafted and real results sit in separate tables; every percent shows its raw count; tune on one set of captures and score on another, split by capture; the gate threshold is chosen on the tuning set; the crafted control favours the gate by design, so only real and hard-benign results count as evidence; Paper 1's own numbers appear in one sentence marked synthetic, and the Paper 1 model is retrained on our data for the table.
