@@ -12,7 +12,7 @@ Every quantitative claim below traces to a seeded script in `eval/` (`--seed 42`
 - **Crafted captures (synthetic, seed 42):** `data/eval/benign_dns.pcap` and `data/eval/tunnel_dns.pcap` form the capture-disjoint tuning split (`2` captures); `data/demo/dns_tunnel_plus_benign.pcap`, `data/demo/hard_benign_dns.pcap`, and `data/demo/single_signal_control.pcap` form the capture-disjoint held-out set (`3` unique captures after SHA-256 deduplication against `data/eval/hard_benign_dns.pcap`). Ground truth is loaded per `(src_ip, dst_ip)` `Entity` from `.labels` files (`eval/labels.py`).
 - **Real lab-generated captures (`data/test/`):** Contains two labelled captures with parseable DNS queries: `data/test/benign_dns_generated.pcap` (`125` flows, `1` benign `Entity`) and `data/test/tunnel_dns_tool.pcap` (`dnscat2` on `lab.test`, `1` merged flow, `1` tunnel `Entity`).
 - **Excluded public dataset:** `CIC-Bell-DNS-EXF-2021` is excluded from all detector and baseline metrics because `ReplaySource` currently extracts empty `dns_queries` lists from its packets.
-- **Consent and ethics:** Signed consent lines for all four team members (`2026-11-14`) live in `docs/report/ConsentRecord.md` and are checked by `eval/test_consent.py`; MITRE ATT&CK technique IDs in `eval/mitre.py` carry verification dates (`2026-11-14`) against `attack.mitre.org`.
+- **Consent and ethics:** Typed consent lines for all four team members (`2026-11-14`) live in `docs/report/ConsentRecord.md` and are checked by `eval/test_consent.py`. The per-capture log in that record has no entry yet and must be filled before the report claims per-capture consent. MITRE ATT&CK technique IDs in `eval/mitre.py` carry verification dates (`2026-11-14`) against `attack.mitre.org`.
 
 ---
 
@@ -150,8 +150,17 @@ Equal-hit comparison on `data/test/` (`Hits = 1` at `score_cut = 0.50`): `fixed`
 |---|---|---|
 | Gate vs individual detectors (`#88`) | **Working** (`crafted` + `data/test` real) | PR #173; [gate_comparison_summary.md](gate_comparison_summary.md) |
 | Fixed vs adaptive `Baseline` (`#89`) | **Partial** (`0` FA both modes on `hard_benign`; CDN benefit shown on seeded stress; `dns-shape` masking noted) | PR #174; [threshold_comparison_summary.md](threshold_comparison_summary.md) |
-| Retrained Paper 1 baseline (`#87`) | **Working** (`crafted` split + `data/test` real; HTTP anomaly `0.0` on DNS pcaps) | PR #176; [paper1_baseline_summary.md](paper1_baseline_summary.md), [paper1_baseline_real.csv](paper1_baseline_real.csv) |
+| Retrained Paper 1 baseline (`#87`) | **Partial** (runs end to end; only `4` crafted and `2` real entities, trained on crafted captures; HTTP anomaly `0.0` on DNS pcaps) | PR #176; [paper1_baseline_summary.md](paper1_baseline_summary.md), [paper1_baseline_real.csv](paper1_baseline_real.csv) |
 | Closed-loop `Rule` measurement (`#90`) | **Working** (in-process `SCRIPTED_ATTACKER`; different-domain limit shown) | PR #175; [closed_loop_summary.md](closed_loop_summary.md) |
 | MITRE keyword table (`#86`) | **Working** (table correctness, verified `2026-11-14`) | `eval/mitre.py`, `eval/test_mitre.py` |
 | Consent record (`#83`) | **Working** | `docs/report/ConsentRecord.md`, `eval/test_consent.py` |
 | Headline one-command demo (`ReportOutline.md` row 5) | **Designed** (not verified in `#91`) | Leave `Designed` until clean-machine run |
+
+---
+
+## 5.7 FlowSight Classifier (`#55`, `#56`): Built, Off by Default
+
+- **What was built:** a logistic regression on the four `FlowSight` window features, trained by `eval/train_flowsight.py` with a split by capture on `CIC-Bell-DNS-EXF-2021` plus the two `data/test/` captures. Metrics are in `eval/results/flowsight_real_metrics.json`.
+- **Held-out result:** `53802/53802` tunnel windows and `0/24285` false alarms. This is not a detection rate. The tunnel traffic is throttled (`500 ms`) and the benign traffic is scripted and bursty, so timing and burst share alone separate the two (burst share weight `-5.23`).
+- **Why it is off:** the model misses the `dnscat2` capture and flags slow or large-packet benign test traffic. The engine runs the rule-based scorer unless `model_path` is set. No table in this chapter uses the classifier.
+- **State:** `FlowSight` stays **Partial**. A usable classifier needs more tunnel tools and human-paced benign traffic.
