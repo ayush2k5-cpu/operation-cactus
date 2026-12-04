@@ -237,3 +237,13 @@ def test_settings_toml_loads_classifier_model_path(tmp_path):
     found = run(detector, long_flow(tmp_path / "a.pcap", gap=0.05))
     assert len(found) == 1
     assert found[0].label == "classifier-logreg"
+
+
+def test_relative_model_path_starts_at_settings_file(tmp_path, monkeypatch):
+    _write_test_model(tmp_path / "model.json")
+    settings = tmp_path / "settings.toml"
+    settings.write_text('model_path = "model.json"' + chr(10), encoding="utf-8")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    assert FlowSight(load_config(settings))._model is not None

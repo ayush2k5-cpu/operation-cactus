@@ -99,7 +99,10 @@ def load_config(path: str | Path = SETTINGS_PATH) -> FlowSightConfig:
         return FlowSightConfig()
     known = {f.name for f in fields(FlowSightConfig)}
     values = tomllib.loads(path.read_text(encoding="utf-8"))
-    return FlowSightConfig(**{k: v for k, v in values.items() if k in known})
+    config = FlowSightConfig(**{k: v for k, v in values.items() if k in known})
+    if config.model_path:  # relative paths start at the settings file, not the working folder
+        config.model_path = str(path.parent / config.model_path)
+    return config
 
 
 class FlowSight:
