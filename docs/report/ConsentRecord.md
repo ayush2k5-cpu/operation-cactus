@@ -19,6 +19,9 @@ Per-capture logging format:
 
 Captures logged to date:
 - 2026-11-28, Bhargav Moray consented to this capture. Personal data check done (hostnames, queried domains, IP addresses removed or file kept out of the repository): yes.
+- 2026-12-06, Sharukh Khan consented to this capture (`benign_hard_cdn.pcap`). Personal data check done (hostnames, queried domains, IP addresses removed or file kept out of the repository): yes.
+- 2026-12-06, Sharukh Khan consented to this capture (`benign_hard_local_arpa.pcap`). Personal data check done (hostnames, queried domains, IP addresses removed or file kept out of the repository): yes.
+- 2026-12-06, Sharukh Khan consented to this capture (`benign_hard_bursts.pcap`). Personal data check done (hostnames, queried domains, IP addresses removed or file kept out of the repository): yes.
 
 ## Privacy and Ethics Rules
 

@@ -1,0 +1,3 @@
+# Labels for dnscat_fast_2.pcap (dnscat2 fast lab capture #2, ticket #185, 2026-12-06)
+src_ip,dst_ip,label
+10.77.0.3,10.77.0.2,tunnel
