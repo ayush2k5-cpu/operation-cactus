@@ -53,3 +53,11 @@ Limits to state in the report: one tool (dnscat2); one laptop with containers, n
 ## Checks
 
 - Wireshark: not yet opened by hand. Do this before the demo and note it here.
+
+## Additional lab captures (ticket #185, 2026-12-06)
+
+Recorded in two isolated containers on an `--internal` Docker network (`10.77.0.3` client -> `10.77.0.2` server, UDP port 53 captured server-side with `tcpdump 4.99.3`; no route to the internet or other devices). Made-up payloads only, no secrets or third-party traffic.
+
+| File | Label | Tool & commit / version | Date | Packets | Size (bytes) | sha256 | Record types | Delay / rate | Tunnel domain | Payload size | CLI replay (`gkmkb`) |
+|---|---|---|---|---:|---:|---|---|---|---|---|---|
+| `test/dnscat_fast_1.pcap` | tool-generated (fast) | dnscat2 client `v0.07` + Ruby server, commit `42f8d783488836c0e24ff25571684170be0a0cc2` | 2026-12-06 | 4664 | 918040 | `96C3FBC15A5ECA1F111C4333181DD155082F212FC115A30E5CACBA210E577C35` | TXT (753), CNAME (803), MX (776) | `--delay 100` ms, continuous 120s (`lab-dc-<i>` lines at 100 ms interval) | `dc1.lab.test` | ~48 B lines | FlowSight `0.60` (`rule-small-regular-packets`), CoverTrace `0.60` (`dns-shape`), Gate **miss** (`0` alerts at `0.70`) |
