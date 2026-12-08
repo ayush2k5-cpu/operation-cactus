@@ -24,7 +24,7 @@ import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PORT = 8000
+PORT = int(os.environ.get("API_PORT") or 8000)
 API = f"http://127.0.0.1:{PORT}"
 CONSOLE = "http://localhost:5173"
 TUNNEL = "dns_tunnel_plus_benign.pcap"
@@ -95,6 +95,7 @@ def wait_for(test, seconds: float, pause: float = 0.5):
 def start_backend(honeypot: bool, delay_ms: int) -> subprocess.Popen:
     env = {
         **os.environ,
+        "API_PORT": str(PORT),
         "DATA_DIR": "data/demo",
         "REPLAY_EVENT_DELAY_MS": str(delay_ms),
         "HONEYPOT_ENGAGE": "1" if honeypot else "0",
