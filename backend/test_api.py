@@ -1,10 +1,11 @@
 import time
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.gkmkb.api import create_app
+from backend.gkmkb.api import EventHub, create_app
 from backend.gkmkb.storage import MemoryStore, ReplayState
 from backend.test_pipeline import benign_labels, build, tunnel_labels
 from contracts.models import HoneypotSession, MitreTag, Rule, SessionEvent
@@ -421,13 +422,9 @@ def test_no_honeypot_without_an_engage_function(data_dir, store, monkeypatch):
     assert store.list_alerts(replay_id=replay_id)[0].status == "open"
 
 
-def test_rules_list_and_create(data_dir, store):
-    client = TestClient(create_app(store, data_dir))
-    resp = client.get("/api/rules")
-    assert resp.status_code == 200
-    assert resp.json() == []
-
-    rule_data = {
+@pytest.fixture
+def proposed_rule_data() -> dict:
+    return {
         "rule_id": "r-001",
         "target": "covertrace",
         "type": "ioc",
@@ -435,8 +432,16 @@ def test_rules_list_and_create(data_dir, store):
         "session_id": "s-001",
         "status": "proposed",
     }
+
+
+def test_rules_list_and_create(data_dir, store, proposed_rule_data):
+    client = TestClient(create_app(store, data_dir))
+    resp = client.get("/api/rules")
+    assert resp.status_code == 200
+    assert resp.json() == []
+
     with client.websocket_connect("/ws/events") as ws:
-        create_resp = client.post("/api/rules", json=rule_data)
+        create_resp = client.post("/api/rules", json=proposed_rule_data)
         assert create_resp.status_code == 201
         msg = ws.receive_json()
         assert msg["type"] == "rule"
@@ -452,6 +457,31 @@ def test_rules_list_and_create(data_dir, store):
     assert rules[0]["match"] == {"qname_suffix": ".t.example.test"}
     assert rules[0]["session_id"] == "s-001"
     assert rules[0]["status"] == "proposed"
+
+
+@pytest.mark.parametrize("status", ["approved", "active", "rejected"])
+def test_create_non_proposed_rule_returns_422(store, proposed_rule_data, status):
+    client = TestClient(create_app(store))
+
+    with patch.object(EventHub, "publish") as publish:
+        resp = client.post("/api/rules", json={**proposed_rule_data, "status": status})
+
+    assert resp.status_code == 422
+    assert store.list_rules() == []
+    publish.assert_not_called()
+
+
+def test_create_duplicate_rule_returns_409(store, proposed_rule_data):
+    client = TestClient(create_app(store))
+    existing = Rule.model_validate({**proposed_rule_data, "status": "active"})
+    store.save_rule(existing)
+
+    with patch.object(EventHub, "publish") as publish:
+        resp = client.post("/api/rules", json={**proposed_rule_data, "session_id": "s-002"})
+
+    assert resp.status_code == 409
+    assert store.list_rules() == [existing]
+    publish.assert_not_called()
 
 
 def test_approve_proposed_rule_and_websocket_broadcast(data_dir, store):
