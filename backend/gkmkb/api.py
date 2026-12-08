@@ -120,7 +120,7 @@ def create_app(
                     flows += 1
                     yield flow
 
-            gate = Gate(window_seconds=window, threshold=settings.gate_threshold)
+            gate = Gate(window, settings.gate_threshold, settings.gate_flowsight_threshold)
             with _active_gate_lock:
                 _active_gate.clear()
                 _active_gate.append(gate)

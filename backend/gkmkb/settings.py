@@ -8,6 +8,7 @@ from dataclasses import dataclass
 class Settings:
     gate_window_seconds: float = 60.0
     gate_threshold: float = 0.7
+    gate_flowsight_threshold: float = 0.6
     replay_event_delay_ms: float = 0.0
     data_dir: str = "data"
     mongo_uri: str = ""
@@ -23,6 +24,9 @@ def load_settings() -> Settings:
             os.environ.get("GATE_WINDOW_SECONDS") or defaults.gate_window_seconds
         ),
         gate_threshold=float(os.environ.get("GATE_THRESHOLD") or defaults.gate_threshold),
+        gate_flowsight_threshold=float(
+            os.environ.get("GATE_FLOWSIGHT_THRESHOLD") or defaults.gate_flowsight_threshold
+        ),
         replay_event_delay_ms=float(
             os.environ.get("REPLAY_EVENT_DELAY_MS") or defaults.replay_event_delay_ms
         ),

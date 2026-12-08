@@ -57,6 +57,14 @@ def stream(
                 yield alert.model_copy(update={"alert_id": f"{replay_id}-{alert.alert_id}"})
 
 
+def gate_bars(threshold: float | None) -> tuple[float, float]:
+    """(CoverTrace bar, FlowSight bar). An explicit threshold applies to both."""
+    if threshold is not None:
+        return threshold, threshold
+    settings = load_settings()
+    return settings.gate_threshold, settings.gate_flowsight_threshold
+
+
 def run(
     pcap: str | Path,
     window_seconds: float | None = None,
@@ -69,7 +77,6 @@ def run(
     """Replay a pcap with a fresh Gate and fresh detectors; collect the stream."""
     settings = load_settings()
     window = settings.gate_window_seconds if window_seconds is None else window_seconds
-    level = settings.gate_threshold if threshold is None else threshold
     result = Result()
 
     if engage_fn is None and settings.honeypot_engage:
@@ -85,7 +92,7 @@ def run(
     events = stream(
         counted(),
         default_detectors(window, rules=rules) if detectors is None else detectors,
-        Gate(window_seconds=window, threshold=level),
+        Gate(window, *gate_bars(threshold)),
         replay_id or uuid4().hex[:8],
     )
     for event in events:
