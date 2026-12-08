@@ -1,7 +1,8 @@
 """Correlation gate (ADR 0003).
 
-An Alert is raised when a FlowSight and a CoverTrace Detection, both with score at or
-above the threshold, exist for the same entity within the window. A single signal never
+An Alert is raised when a FlowSight and a CoverTrace Detection, each with score at or
+above its bar, exist for the same entity within the window. FlowSight can have its own
+bar (ADR 0003 addendum); without one it uses the threshold. A single signal never
 raises an Alert. One open Alert per entity.
 """
 
@@ -12,9 +13,17 @@ from contracts.models import Alert, Detection
 
 
 class Gate:
-    def __init__(self, window_seconds: float = 60.0, threshold: float = 0.7):
+    def __init__(
+        self,
+        window_seconds: float = 60.0,
+        threshold: float = 0.7,
+        flowsight_threshold: float | None = None,
+    ):
         self.window = timedelta(seconds=window_seconds)
-        self.threshold = threshold
+        self._bars = {
+            "covertrace": threshold,
+            "flowsight": threshold if flowsight_threshold is None else flowsight_threshold,
+        }
         self._seen: dict[tuple[str, str], dict[str, list[Detection]]] = defaultdict(
             lambda: {"flowsight": [], "covertrace": []}
         )
@@ -22,7 +31,7 @@ class Gate:
         self._alert_count = 0
 
     def feed(self, detection: Detection) -> Alert | None:
-        if detection.score < self.threshold:
+        if detection.score < self._bars[detection.source]:
             return None
         key = (detection.entity.src_ip, detection.entity.dst_ip)
         bucket = self._seen[key]

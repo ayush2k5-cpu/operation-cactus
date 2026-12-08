@@ -120,7 +120,7 @@ def create_app(
                     flows += 1
                     yield flow
 
-            gate = Gate(window_seconds=window, threshold=settings.gate_threshold)
+            gate = Gate(window, settings.gate_threshold, settings.gate_flowsight_threshold)
             with _active_gate_lock:
                 _active_gate.clear()
                 _active_gate.append(gate)
@@ -262,7 +262,10 @@ def create_app(
 
     @app.post("/api/rules", response_model=Rule, status_code=201)
     def create_rule(rule: Rule) -> dict:
-        store.save_rule(rule)
+        if rule.status != "proposed":
+            raise HTTPException(422, "new rules must have 'proposed' status")
+        if not store.insert_rule(rule):
+            raise HTTPException(409, "rule already exists")
         publish_rule(rule)
         return rule.model_dump(mode="json")
 

@@ -102,7 +102,7 @@ def evaluate_pcaps(
     dataset_type: str = "crafted",
     seed: int = 42,
     window_seconds: float = 60.0,
-    threshold: float = 0.7,
+    threshold: float | None = None,
 ) -> EvaluationResult:
     """Replay each labelled pcap and compute per-Entity outcomes and metrics."""
     data_label = "synthetic" if dataset_type == "crafted" else "real"
@@ -388,7 +388,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--window", type=float, default=60.0, help="window in seconds for detectors and gate"
     )
-    parser.add_argument("--threshold", type=float, default=0.7, help="score threshold for the gate")
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="one score bar for both detectors (default: the Gate settings)",
+    )
     args = parser.parse_args(argv)
 
     if args.pcap:

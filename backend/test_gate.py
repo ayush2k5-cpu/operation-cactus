@@ -61,3 +61,19 @@ def test_different_entities_do_not_mix():
     gate = Gate()
     gate.feed(det("flowsight", 0, src="10.0.0.5"))
     assert gate.feed(det("covertrace", 1, src="10.0.0.6")) is None
+
+
+def _pair(flowsight: float, covertrace: float, **bars):
+    gate = Gate(**bars)
+    gate.feed(det("flowsight", 0, score=flowsight))
+    return gate.feed(det("covertrace", 1, score=covertrace))
+
+
+def test_flowsight_has_its_own_lower_bar():
+    assert _pair(0.6, 0.7, flowsight_threshold=0.6) is not None
+    assert _pair(0.59, 0.9, flowsight_threshold=0.6) is None
+    assert _pair(0.9, 0.69, flowsight_threshold=0.6) is None
+
+
+def test_without_a_flowsight_bar_both_use_the_threshold():
+    assert _pair(0.6, 0.9) is None
