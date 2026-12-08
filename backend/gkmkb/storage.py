@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from enum import Enum
+from threading import Lock
 
 from pydantic import BaseModel
 
@@ -116,6 +117,10 @@ class StorageBase(ABC):
         """Insert or replace a Rule."""
 
     @abstractmethod
+    def insert_rule(self, rule: Rule) -> bool:
+        """Insert a new Rule and return whether it was inserted."""
+
+    @abstractmethod
     def get_rule(self, rule_id: str) -> Rule | None:
         """Return one Rule by id, or None if not found."""
 
@@ -144,6 +149,7 @@ class MemoryStore(StorageBase):
         self._sessions: dict[str, HoneypotSession] = {}
         self._rules: dict[str, Rule] = {}
         self._rule_order: list[str] = []
+        self._rule_lock = Lock()
 
     def save_replay(self, record: ReplayRecord) -> None:
         if record.replay_id not in self._replays:
@@ -215,9 +221,19 @@ class MemoryStore(StorageBase):
         return self._sessions.get(session_id)
 
     def save_rule(self, rule: Rule) -> None:
-        if rule.rule_id not in self._rules:
+        with self._rule_lock:
+            is_new = rule.rule_id not in self._rules
+            self._rules[rule.rule_id] = rule
+            if is_new:
+                self._rule_order.append(rule.rule_id)
+
+    def insert_rule(self, rule: Rule) -> bool:
+        with self._rule_lock:
+            if rule.rule_id in self._rules:
+                return False
+            self._rules[rule.rule_id] = rule
             self._rule_order.append(rule.rule_id)
-        self._rules[rule.rule_id] = rule
+            return True
 
     def get_rule(self, rule_id: str) -> Rule | None:
         return self._rules.get(rule_id)
@@ -352,6 +368,15 @@ class MongoStore(StorageBase):
     def save_rule(self, rule: Rule) -> None:
         doc = rule.model_dump(mode="json")
         self._rules_col.replace_one({"rule_id": rule.rule_id}, doc, upsert=True)
+
+    def insert_rule(self, rule: Rule) -> bool:
+        from pymongo.errors import DuplicateKeyError
+
+        try:
+            self._rules_col.insert_one(rule.model_dump(mode="json"))
+        except DuplicateKeyError:
+            return False
+        return True
 
     def get_rule(self, rule_id: str) -> Rule | None:
         doc = self._rules_col.find_one({"rule_id": rule_id}, {"_id": 0})

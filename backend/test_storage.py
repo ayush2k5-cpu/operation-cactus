@@ -386,6 +386,15 @@ def test_save_and_get_rule(store_fixture, request):
 
 
 @pytest.mark.parametrize("store_fixture", STORE_FIXTURES)
+def test_insert_rule_preserves_existing_rule(store_fixture, request):
+    store: StorageBase = request.getfixturevalue(store_fixture)
+    rule = _rule()
+    assert store.insert_rule(rule)
+    assert not store.insert_rule(_rule(session_id="s-002"))
+    assert store.list_rules() == [rule]
+
+
+@pytest.mark.parametrize("store_fixture", STORE_FIXTURES)
 def test_get_rule_missing_returns_none(store_fixture, request):
     store: StorageBase = request.getfixturevalue(store_fixture)
     assert store.get_rule("nonexistent-rule") is None
