@@ -12,6 +12,9 @@ from datetime import datetime, timedelta
 from contracts.models import Detection, Entity, FlowRecord
 from covertrace.entropy import shannon_entropy
 
+HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+HEX_MAX_ENTROPY = 4.0  # bits per character, 16 symbols
+
 
 @dataclass
 class DnsEntropyConfig:
@@ -19,6 +22,8 @@ class DnsEntropyConfig:
     entropy_threshold: float = 3.5
     min_queries: int = 20
     score_span: float = 1.5
+    hex_min_label_len: int = 24
+    hex_min_ratio: float = 0.8
 
 
 class DnsEntropyDetector:
@@ -56,23 +61,37 @@ class DnsEntropyDetector:
         if not texts:
             return None
         entropy = sum(shannon_entropy(t) for t in texts) / len(texts)
-        if entropy <= self.config.entropy_threshold:
+        # hex cannot pass 4.0 bits, so long distinct hex names are scored against that
+        # maximum and not against the (possibly learned) general limit
+        long_hex = [
+            t for t in texts if len(t) >= self.config.hex_min_label_len and HEX_CHARS.issuperset(t)
+        ]
+        ratio = self.config.hex_min_ratio
+        if len(long_hex) >= ratio * len(texts) and len(set(long_hex)) >= ratio * len(long_hex):
+            score = min(1.0, entropy / HEX_MAX_ENTROPY)
+            label, threshold = "dns-hex-entropy", 0.0
+        elif entropy > self.config.entropy_threshold:
+            excess = (entropy - self.config.entropy_threshold) / self.config.score_span
+            score = min(1.0, 0.5 + 0.5 * excess)
+            label, threshold = "dns-high-entropy", self.config.entropy_threshold
+        else:
+            return None
+        if score < 0.5:
             return None
         self._flagged.add(key)
         self._count += 1
-        excess = (entropy - self.config.entropy_threshold) / self.config.score_span
         return Detection(
             detection_id=f"covertrace-{self._count:04d}",
             source="covertrace",
             flow_id=flow.flow_id,
             entity=Entity(src_ip=flow.src_ip, dst_ip=flow.dst_ip),
             ts=newest,
-            score=min(1.0, 0.5 + 0.5 * excess),
-            label="dns-high-entropy",
+            score=score,
+            label=label,
             features={
                 "entropy": entropy,
                 "query_count": float(len(labels)),
                 "mean_label_len": sum(len(t) for t in texts) / len(texts),
             },
-            threshold_used=self.config.entropy_threshold,
+            threshold_used=threshold,
         )
