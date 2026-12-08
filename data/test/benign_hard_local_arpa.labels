@@ -1,0 +1,3 @@
+# Labels for benign_hard_local_arpa.pcap (dig + dnsmasq .local and .arpa lookups, ticket #185, 2026-12-06)
+src_ip,dst_ip,label
+10.77.0.3,10.77.0.2,benign

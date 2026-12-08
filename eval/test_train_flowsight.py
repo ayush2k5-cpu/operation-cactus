@@ -285,6 +285,18 @@ def test_stops_cleanly_when_insufficient_real_tunnel_data(tmp_path, capsys):
 
 
 def test_default_repo_dirs_stop_when_cic_dataset_missing(tmp_path, monkeypatch, capsys):
+    import shutil
+
+    single_pair_lab = tmp_path / "single_pair_lab"
+    single_pair_lab.mkdir()
+    for name in (
+        "tunnel_dns_tool.pcap",
+        "tunnel_dns_tool.labels",
+        "benign_dns_generated.pcap",
+        "benign_dns_generated.labels",
+    ):
+        shutil.copy2(Path("data/test") / name, single_pair_lab / name)
+    monkeypatch.setattr("eval.train_flowsight.DEFAULT_LAB_DIR", single_pair_lab)
     monkeypatch.setattr("eval.train_flowsight.DEFAULT_CIC_DIR", tmp_path / "missing_cic")
     monkeypatch.setattr("eval.train_flowsight.DEFAULT_MODEL_OUT", tmp_path / "model.json")
     monkeypatch.setattr("eval.train_flowsight.DEFAULT_RESULTS_DIR", tmp_path / "results")
@@ -301,3 +313,6 @@ def test_local_test_labels_match_pcaps():
     ben_labels = load_labels("data/test/benign_dns_generated.labels")
     assert tun_labels == {("10.77.0.3", "10.77.0.2"): "tunnel"}
     assert ben_labels == {("10.77.0.3", "10.77.0.4"): "benign"}
+    for pcap in sorted(Path("data/test").glob("*.pcap")):
+        assert pcap.stat().st_size < 5 * 1024 * 1024
+        assert pcap.with_suffix(".labels").is_file()

@@ -53,3 +53,75 @@ Limits to state in the report: one tool (dnscat2); one laptop with containers, n
 ## Checks
 
 - Wireshark: not yet opened by hand. Do this before the demo and note it here.
+
+## Additional lab captures (ticket #185, 2026-12-06)
+
+Recorded in two isolated containers on an `--internal` Docker network (`10.77.0.3` client -> `10.77.0.2` server, UDP port 53 captured server-side with `tcpdump 4.99.3`; no route to the internet or other devices). Made-up payloads only, no secrets or third-party traffic.
+
+| File | Label | Tool & commit / version | Date | Packets | Size (bytes) | sha256 | Record types | Delay / rate | Tunnel domain | Payload size | CLI replay (`gkmkb`) |
+|---|---|---|---|---:|---:|---|---|---|---|---|---|
+| `test/dnscat_fast_1.pcap` | tool-generated (fast) | dnscat2 client `v0.07` + Ruby server, commit `42f8d783488836c0e24ff25571684170be0a0cc2` | 2026-12-06 | 4664 | 918040 | `96C3FBC15A5ECA1F111C4333181DD155082F212FC115A30E5CACBA210E577C35` | TXT (753), CNAME (803), MX (776) | `--delay 100` ms, continuous 120s (`lab-dc-<i>` at 100 ms) | `dc1.lab.test` | ~48 B lines | FlowSight `0.60`, CoverTrace `0.60` (`dns-shape`), Gate **miss** (`0` alerts) |
+| `test/dnscat_fast_2.pcap` | tool-generated (fast) | dnscat2 client `v0.07` + Ruby server, commit `42f8d783488836c0e24ff25571684170be0a0cc2` | 2026-12-06 | 5220 | 1233246 | `4ACF8AED31EA99B72FFC529DFFDAAF212B844D9926C45A02A3847E80FF946BE1` | TXT (862), CNAME (843), MX (905) | `--delay 150` ms, continuous 120s | `dc2.corp.test` | ~96 B lines | FlowSight `0.60`, CoverTrace `0.82` (`dns-shape`), Gate **miss** (`0` alerts) |
+| `test/dnscat_slow_1.pcap` | tool-generated (slow) | dnscat2 client `v0.07` + Ruby server, commit `42f8d783488836c0e24ff25571684170be0a0cc2` | 2026-12-06 | 154 | 32266 | `E4D42EABA0756ED78F9A1A1DA7BDBC9A044FD10387F025C36D6049921CE3C75F` | TXT (29), MX (28), CNAME (20) | `--delay 4000 --steady`, 4s gaps over 300s | `dc3.slow.test` | ~32 B lines | FlowSight `0`, CoverTrace `0`, Gate **miss** (`0` alerts) |
+| `test/dnscat_slow_2.pcap` | tool-generated (slow) | dnscat2 client `v0.07` + Ruby server, commit `42f8d783488836c0e24ff25571684170be0a0cc2` | 2026-12-06 | 102 | 31369 | `25FE54DB3A2DD4F27154B55D2B5FE19FCD291DE6A230836022A94127AD407FEE` | MX (12), TXT (21), CNAME (18) | `--delay 6000 --steady`, 6s gaps over 300s | `dc4.audit.test` | ~80 B lines | FlowSight `0`, CoverTrace `0`, Gate **miss** (`0` alerts) |
+| `test/dnscat_ramp_1.pcap` | tool-generated (ramp-up) | dnscat2 client `v0.07` + Ruby server, commit `42f8d783488836c0e24ff25571684170be0a0cc2` | 2026-12-06 | 4076 | 814185 | `798D93ADCE8C0545C2DAF64F1EAD71D7694D85E32972FBA86D53EE933C091A5A` | MX (681), TXT (663), CNAME (694) | `--delay 150` ms, 4s gaps (90s) ramping to 100 ms (90s) | `dc5.ramp.test` | ~56 B lines | FlowSight `0.60`, CoverTrace `0.70` (`dns-shape`), Gate **miss** (`0` alerts) |
+| `test/iodine_fast_1.pcap` | tool-generated (fast) | iodine `0.7.0-10+b1` (Debian bookworm) | 2026-12-06 | 1957 | 339666 | `C0225888C3922CE8338A015B98E5783205479138FE1ABEE4C283D7F679E397B3` | TXT (984) | continuous over `dns0` (`0.25s` line interval, 120s) | `io1.lab.test` | ~48 B lines | FlowSight `0.60`, CoverTrace `1.00` (`dns-shape`), Gate **miss** (`0` alerts) |
+| `test/iodine_fast_2.pcap` | tool-generated (fast) | iodine `0.7.0-10+b1` (Debian bookworm) | 2026-12-06 | 1413 | 253483 | `24E496BAC264606039CAABECB6AC44D277463906FA7EC8BEC8407A4DA556945A` | CNAME (706) | continuous over `dns0` (`0.35s` line interval, 120s) | `io2.net.test` | ~256 B lines | FlowSight `0.60`, CoverTrace `0.60` (`dns-shape`), Gate **miss** (`0` alerts) |
+| `test/iodine_slow_1.pcap` | tool-generated (slow) | iodine `0.7.0-10+b1` (Debian bookworm) | 2026-12-06 | 363 | 67339 | `C167B5D57977D8E2EE057F649D93CB38938B312F867B7496D716D921DCC9601E` | TXT (187) | sparse over `dns0` (`4.0s` pauses, 300s) | `io3.slow.test` | ~32 B lines | FlowSight `0.60`, CoverTrace `1.00` (`dns-shape`), Gate **miss** (`0` alerts) |
+| `test/iodine_slow_2.pcap` | tool-generated (slow) | iodine `0.7.0-10+b1` (Debian bookworm) | 2026-12-06 | 58 | 16434 | `E53C4450031933468BB2953A755864893CF9B22E3CD72730B7EEEA18A5F25DB7` | NULL (34) | sparse over `dns0` (`6.0s` pauses, 300s) | `io4.audit.test` | ~128 B lines | FlowSight `0.60`, CoverTrace `1.00` (`dns-shape`), Gate **miss** (`0` alerts) |
+| `test/iodine_ramp_1.pcap` | tool-generated (ramp-up) | iodine `0.7.0-10+b1` (Debian bookworm) | 2026-12-06 | 3537 | 613424 | `84A61BAE3F97E67FCCD9EF5662E78BB1E72007FD19052208A089771A1BA980B8` | TXT (1774) | `4.0s` gaps (90s) ramping to `0.25s` gaps (90s) | `io5.ramp.test` | ~64 B lines | FlowSight `0.60`, CoverTrace `1.00` (`dns-shape`), Gate **miss** (`0` alerts) |
+| `test/benign_hard_cdn.pcap` | generated benign (hard CDN) | `dig` (bind9-dnsutils) + dnsmasq `2.90` | 2026-12-06 | 160 | 21328 | `1C28C35F9902E81A0EF76D087BC1CAC0A31613AE5224550E2EE2223E2C4DEF3D` | A (80) | `0.8s` pairs (40 CDN hex-hash + static pairs) | n/a (`cdn.assets.example`, `edge.example`) | n/a (A queries) | FlowSight `1.00` (FP alone), CoverTrace `0`, Gate **clean** (`0` alerts) |
+| `test/benign_hard_local_arpa.pcap` | generated benign (`.local`/`.arpa`) | `dig` (bind9-dnsutils) + dnsmasq `2.90` | 2026-12-06 | 210 | 25487 | `317E3D75BF36B9911F23883482A6653B3D74C73866767226AFA2F351E5B2FCA0` | A (70), PTR (35) | `1.0s` triples (`.local`, `in-addr.arpa`, normal A) | n/a (`.local`, `.in-addr.arpa`, `example.org`) | n/a (A/PTR queries) | FlowSight `1.00` (FP alone), CoverTrace `0`, Gate **clean** (`0` alerts) |
+| `test/benign_hard_bursts.pcap` | generated benign (bursts) | `dig` (bind9-dnsutils) + dnsmasq `2.90` | 2026-12-06 | 180 | 22794 | `243C103C375F6B7C0BA3BA56F4FB3CE61D28A004E048B8C759B16A6058532D2C` | A (90) | 5 bursts of 18 queries with 8s pauses | n/a (`web.example.org`) | n/a (A queries) | FlowSight `1.00` (FP alone), CoverTrace `0`, Gate **clean** (`0` alerts) |
+
+## Tune/test split (ticket #192, 2026-12-08)
+
+Fixed by whole capture. The pass rule below was fixed on 2026-12-06, before any test replay.
+
+**Already replayed:** the #185 table above lists a CLI replay result for every `test/` capture, so every test capture below was replayed once when it was added, before this split was fixed. Those numbers are kept and were not re-run for #192. This ticket replayed only the tuning captures.
+
+Split rule: fast and slow pairs, each tool: the first run (`_1`) is tune, the second (`_2`) is test. Ramp-up: `iodine` is tune, `dnscat2` is test. New benign captures: the earliest (`benign_hard_cdn`) is tune, the other two are test. The existing `dnscat2` and generated benign captures are tune. Capture order is taken from the file number and the row order in the #185 table.
+
+| File | Set |
+|---|---|
+| `test/tunnel_dns_tool.pcap` | tune |
+| `test/benign_dns_generated.pcap` | tune |
+| `test/dnscat_fast_1.pcap` | tune |
+| `test/dnscat_slow_1.pcap` | tune |
+| `test/iodine_fast_1.pcap` | tune |
+| `test/iodine_slow_1.pcap` | tune |
+| `test/iodine_ramp_1.pcap` | tune |
+| `test/benign_hard_cdn.pcap` | tune |
+| `test/dnscat_fast_2.pcap` | test |
+| `test/dnscat_slow_2.pcap` | test |
+| `test/dnscat_ramp_1.pcap` | test |
+| `test/iodine_fast_2.pcap` | test |
+| `test/iodine_slow_2.pcap` | test |
+| `test/benign_hard_local_arpa.pcap` | test |
+| `test/benign_hard_bursts.pcap` | test |
+
+The crafted `demo/` and `eval/` pcaps are not part of the split. They are regression checks only (see the pass rule).
+
+### Pass rule (fixed 2026-12-06)
+
+- Every held-out fast tunnel run raises an Alert.
+- No benign capture raises an Alert, in either set.
+- The crafted demo pcap still raises 1 Alert; the single-signal control and the hard benign demo pcap raise 0.
+- Slow runs are reported, hit or miss, and are not required to pass.
+
+### Tuning baseline (2026-12-08)
+
+Replayed with `python -m backend.gkmkb.cli replay data/test/<file>`. This branch still has the single 0.7 Gate bar, and these results use it (#196 changes the bar). No detector setting was changed. Only tuning captures were replayed.
+
+| Capture | FlowSight | CoverTrace | Alerts |
+|---|---|---|---|
+| `test/tunnel_dns_tool.pcap` | `0.80` (`rule-small-regular-packets`) | `0.54` (`dns-high-entropy`) | 0 |
+| `test/dnscat_fast_1.pcap` | `0.60` (`rule-small-regular-packets`) | `0.60` (`dns-shape`) | 0 |
+| `test/dnscat_slow_1.pcap` | `0` | `0` | 0 |
+| `test/iodine_fast_1.pcap` | `0.60` | `1.00` (`dns-shape`) | 0 |
+| `test/iodine_slow_1.pcap` | `0.60` | `1.00` (`dns-shape`) | 0 |
+| `test/iodine_ramp_1.pcap` | `0.60` | `1.00` (`dns-shape`) | 0 |
+| `test/benign_dns_generated.pcap` | `0.70` (false positive alone) | `0` | 0 |
+| `test/benign_hard_cdn.pcap` | `1.00` (false positive alone) | `0` | 0 |
+
+Reading: no tuning tunnel capture raises an Alert, so both fast tuning runs (`dnscat_fast_1`, `iodine_fast_1`) miss under the current Gate. The two benign tuning captures raise 0 Alerts. The only tuning tunnel capture FlowSight misses is `dnscat_slow_1`, which CoverTrace also misses; slow runs are not required to pass. FlowSight does not miss any fast tuning capture, so the hex-name work does not wait on a FlowSight decision. This is to be stated in a comment on #192.
