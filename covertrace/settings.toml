@@ -17,3 +17,5 @@ baseline_window_minutes = 15.0
 baseline_floor = 3.0
 baseline_sigma = 3.0
 baseline_min_labels = 50
+hex_min_label_len = 24
+hex_min_ratio = 0.8

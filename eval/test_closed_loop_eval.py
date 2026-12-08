@@ -191,7 +191,12 @@ def test_committed_repo_closed_loop_runs_end_to_end(tmp_path):
     assert res["session"].mitre
     assert any(r.condition == "with_approved_rule" and r.score == 1.0 for r in res["before_after"])
     assert all(b.rule_hits == 0 for b in res["benign_rows"])
-    assert all(lim.rule_hits == 0 and not lim.caught_at_gate for lim in res["limit_rows"])
+    # the Rule never matches another domain; the real hex tunnel is caught by CoverTrace itself
+    assert all(lim.rule_hits == 0 for lim in res["limit_rows"])
+    assert {lim.dataset_type: lim.caught_at_gate for lim in res["limit_rows"]} == {
+        "real": True,
+        "crafted_multiflow": False,
+    }
     summary = (out_dir / "closed_loop_summary.md").read_text(encoding="utf-8")
     assert ATTACKER_SCRIPT_NOTE in summary
     assert RULE_SCORE_NOTE in summary

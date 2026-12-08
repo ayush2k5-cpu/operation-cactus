@@ -1,5 +1,6 @@
 """The traffic being judged must not set its own limit, and a weak flag must not hide a strong one."""
 
+import base64
 import random
 from datetime import UTC, datetime, timedelta
 
@@ -39,8 +40,13 @@ def hex_names(n, seed=1):
     return [rng.randbytes(20).hex() + ".t.test" for _ in range(n)]
 
 
+def base32_names(n, seed=1):
+    rng = random.Random(seed)
+    return [base64.b32encode(rng.randbytes(25)).decode().lower() + ".t.test" for _ in range(n)]
+
+
 def test_one_big_tunnel_flow_does_not_raise_its_own_limit():
-    found = CoverTrace().analyze(flow(hex_names(300)))
+    found = CoverTrace().analyze(flow(base32_names(300)))
     assert found.label == "dns-high-entropy"
     assert found.threshold_used == 3.5
 
