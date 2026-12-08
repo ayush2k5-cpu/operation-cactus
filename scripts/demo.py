@@ -24,7 +24,17 @@ import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("API_PORT") or 8000)
+
+
+def api_port() -> int:
+    """API_PORT from the environment, else from .env, as compose and Vite read it."""
+    env_file = ROOT / ".env"
+    lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
+    saved = dict(line.split("=", 1) for line in lines if "=" in line)
+    return int(os.environ.get("API_PORT") or saved.get("API_PORT") or 8000)
+
+
+PORT = api_port()
 API = f"http://127.0.0.1:{PORT}"
 CONSOLE = "http://localhost:5173"
 TUNNEL = "dns_tunnel_plus_benign.pcap"
