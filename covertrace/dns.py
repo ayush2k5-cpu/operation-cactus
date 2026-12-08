@@ -67,8 +67,11 @@ class DnsEntropyDetector:
             t for t in texts if len(t) >= self.config.hex_min_label_len and HEX_CHARS.issuperset(t)
         ]
         ratio = self.config.hex_min_ratio
-        if len(long_hex) >= ratio * len(texts) and len(set(long_hex)) >= ratio * len(long_hex):
-            score = min(1.0, entropy / HEX_MAX_ENTROPY)
+        if len(long_hex) >= ratio * len(texts) and len(
+            {t.lower() for t in long_hex}
+        ) >= ratio * len(long_hex):
+            hex_entropy = sum(map(shannon_entropy, long_hex)) / len(long_hex)
+            score = min(1.0, hex_entropy / HEX_MAX_ENTROPY)
             label, threshold = "dns-hex-entropy", 0.0
         elif entropy > self.config.entropy_threshold:
             excess = (entropy - self.config.entropy_threshold) / self.config.score_span

@@ -55,3 +55,14 @@ def test_short_hex_names_score_as_before():
 def test_repeated_hex_names_score_as_before():
     found = detect(hex_labels(1, 34) * 30)
     assert found is None or found.label == "dns-high-entropy" and found.score < 0.7
+
+
+def test_case_variants_of_one_name_are_not_distinct():
+    name = hex_labels(1, 34)[0]
+    found = detect([name, name.upper()] * 15)
+    assert found is None or found.label != "dns-hex-entropy"
+
+
+def test_short_labels_do_not_dilute_the_hex_score():
+    found = detect(hex_labels(26, 34) + ["www"] * 4)
+    assert found is not None and found.score >= 0.7
