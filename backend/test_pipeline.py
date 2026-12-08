@@ -7,7 +7,7 @@ from scapy.layers.l2 import Ether
 from scapy.utils import wrpcap
 
 from backend.gkmkb.cli import main
-from backend.gkmkb.pipeline import run
+from backend.gkmkb.pipeline import gate_bars, run
 
 T0 = 1_760_000_000.0
 ALPHABET = "abcdefghijklmnopqrstuvwxyz234567"
@@ -171,3 +171,12 @@ def test_engage_failure_is_logged_and_alert_remains_open(tunnel_and_benign, capl
         and "honeypot backend connection refused" in r.message
         for r in caplog.records
     )
+
+
+def test_default_gate_bars_and_explicit_threshold(monkeypatch):
+    monkeypatch.delenv("GATE_THRESHOLD", raising=False)
+    monkeypatch.delenv("GATE_FLOWSIGHT_THRESHOLD", raising=False)
+    assert gate_bars(None) == (0.7, 0.6)
+    assert gate_bars(0.8) == (0.8, 0.8)
+    monkeypatch.setenv("GATE_FLOWSIGHT_THRESHOLD", "0.65")
+    assert gate_bars(None) == (0.7, 0.65)
