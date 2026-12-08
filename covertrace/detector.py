@@ -54,7 +54,7 @@ def load_config(path: str | Path = SETTINGS_PATH) -> CoverTraceConfig:
 
 
 def _matches_rule(rule: Rule, flow: FlowRecord) -> bool:
-    if not rule.match:
+    if not rule.match or rule.match.keys() - {"qname_suffix", "src_ip"}:
         return False
     if "qname_suffix" in rule.match:
         suffix = str(rule.match["qname_suffix"]).strip(".").lower()

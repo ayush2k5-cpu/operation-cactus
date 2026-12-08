@@ -1,5 +1,7 @@
 import random
+from pathlib import Path
 
+import pytest
 from scapy.layers.dns import DNS, DNSQR
 from scapy.layers.inet import IP, UDP
 from scapy.layers.l2 import Ether
@@ -142,6 +144,26 @@ def test_active_rule_with_src_ip_triggers_immediate_detection(tmp_path):
     assert detections[0].label == "rule:r-ip-1"
     assert detections[0].score == 1.0
     assert run(pcap, rules=[rule]) == detections
+
+
+@pytest.mark.parametrize(
+    "match",
+    [{"dst_ip": "10.0.0.54"}, {"src_ip": "10.0.0.5", "dst_ip": "10.0.0.54"}, {}],
+    ids=["unknown-key", "known-and-unknown-keys", "empty-match"],
+)
+def test_active_rule_with_unknown_keys_or_empty_match_gives_no_detection(
+    tmp_path: Path, match: dict[str, str | float]
+) -> None:
+    pcap = make_pcap(tmp_path / "few.pcap", "10.0.0.5", ["www.example.test."])
+    rule = Rule(
+        rule_id="r-unsupported",
+        target="covertrace",
+        type="ioc",
+        match=match,
+        session_id="s-1",
+        status="active",
+    )
+    assert run(pcap, rules=[rule]) == []
 
 
 def test_flowsight_target_rule_ignored_by_covertrace(tmp_path):
