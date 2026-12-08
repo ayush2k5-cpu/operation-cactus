@@ -73,3 +73,55 @@ Recorded in two isolated containers on an `--internal` Docker network (`10.77.0.
 | `test/benign_hard_cdn.pcap` | generated benign (hard CDN) | `dig` (bind9-dnsutils) + dnsmasq `2.90` | 2026-12-06 | 160 | 21328 | `1C28C35F9902E81A0EF76D087BC1CAC0A31613AE5224550E2EE2223E2C4DEF3D` | A (80) | `0.8s` pairs (40 CDN hex-hash + static pairs) | n/a (`cdn.assets.example`, `edge.example`) | n/a (A queries) | FlowSight `1.00` (FP alone), CoverTrace `0`, Gate **clean** (`0` alerts) |
 | `test/benign_hard_local_arpa.pcap` | generated benign (`.local`/`.arpa`) | `dig` (bind9-dnsutils) + dnsmasq `2.90` | 2026-12-06 | 210 | 25487 | `317E3D75BF36B9911F23883482A6653B3D74C73866767226AFA2F351E5B2FCA0` | A (70), PTR (35) | `1.0s` triples (`.local`, `in-addr.arpa`, normal A) | n/a (`.local`, `.in-addr.arpa`, `example.org`) | n/a (A/PTR queries) | FlowSight `1.00` (FP alone), CoverTrace `0`, Gate **clean** (`0` alerts) |
 | `test/benign_hard_bursts.pcap` | generated benign (bursts) | `dig` (bind9-dnsutils) + dnsmasq `2.90` | 2026-12-06 | 180 | 22794 | `243C103C375F6B7C0BA3BA56F4FB3CE61D28A004E048B8C759B16A6058532D2C` | A (90) | 5 bursts of 18 queries with 8s pauses | n/a (`web.example.org`) | n/a (A queries) | FlowSight `1.00` (FP alone), CoverTrace `0`, Gate **clean** (`0` alerts) |
+
+## Tune/test split (ticket #192, 2026-12-08)
+
+Fixed by whole capture. The pass rule below was fixed on 2026-12-06, before any test replay.
+
+**Already replayed:** the #185 table above lists a CLI replay result for every `test/` capture, so every test capture below was replayed once when it was added, before this split was fixed. Those numbers are kept and were not re-run for #192. This ticket replayed only the tuning captures.
+
+Split rule: fast and slow pairs, each tool: the first run (`_1`) is tune, the second (`_2`) is test. Ramp-up: `iodine` is tune, `dnscat2` is test. New benign captures: the earliest (`benign_hard_cdn`) is tune, the other two are test. The existing `dnscat2` and generated benign captures are tune. Capture order is taken from the file number and the row order in the #185 table.
+
+| File | Set |
+|---|---|
+| `test/tunnel_dns_tool.pcap` | tune |
+| `test/benign_dns_generated.pcap` | tune |
+| `test/dnscat_fast_1.pcap` | tune |
+| `test/dnscat_slow_1.pcap` | tune |
+| `test/iodine_fast_1.pcap` | tune |
+| `test/iodine_slow_1.pcap` | tune |
+| `test/iodine_ramp_1.pcap` | tune |
+| `test/benign_hard_cdn.pcap` | tune |
+| `test/dnscat_fast_2.pcap` | test |
+| `test/dnscat_slow_2.pcap` | test |
+| `test/dnscat_ramp_1.pcap` | test |
+| `test/iodine_fast_2.pcap` | test |
+| `test/iodine_slow_2.pcap` | test |
+| `test/benign_hard_local_arpa.pcap` | test |
+| `test/benign_hard_bursts.pcap` | test |
+
+The crafted `demo/` and `eval/` pcaps are not part of the split. They are regression checks only (see the pass rule).
+
+### Pass rule (fixed 2026-12-06)
+
+- Every held-out fast tunnel run raises an Alert.
+- No benign capture raises an Alert, in either set.
+- The crafted demo pcap still raises 1 Alert; the single-signal control and the hard benign demo pcap raise 0.
+- Slow runs are reported, hit or miss, and are not required to pass.
+
+### Tuning baseline (2026-12-08)
+
+Replayed with `python -m backend.gkmkb.cli replay data/test/<file>`. This branch still has the single 0.7 Gate bar, and these results use it (#196 changes the bar). No detector setting was changed. Only tuning captures were replayed.
+
+| Capture | FlowSight | CoverTrace | Alerts |
+|---|---|---|---|
+| `test/tunnel_dns_tool.pcap` | `0.80` (`rule-small-regular-packets`) | `0.54` (`dns-high-entropy`) | 0 |
+| `test/dnscat_fast_1.pcap` | `0.60` (`rule-small-regular-packets`) | `0.60` (`dns-shape`) | 0 |
+| `test/dnscat_slow_1.pcap` | `0` | `0` | 0 |
+| `test/iodine_fast_1.pcap` | `0.60` | `1.00` (`dns-shape`) | 0 |
+| `test/iodine_slow_1.pcap` | `0.60` | `1.00` (`dns-shape`) | 0 |
+| `test/iodine_ramp_1.pcap` | `0.60` | `1.00` (`dns-shape`) | 0 |
+| `test/benign_dns_generated.pcap` | `0.70` (false positive alone) | `0` | 0 |
+| `test/benign_hard_cdn.pcap` | `1.00` (false positive alone) | `0` | 0 |
+
+Reading: no tuning tunnel capture raises an Alert, so both fast tuning runs (`dnscat_fast_1`, `iodine_fast_1`) miss under the current Gate. The two benign tuning captures raise 0 Alerts. The only tuning tunnel capture FlowSight misses is `dnscat_slow_1`, which CoverTrace also misses; slow runs are not required to pass. FlowSight does not miss any fast tuning capture, so the hex-name work does not wait on a FlowSight decision. This is to be stated in a comment on #192.
