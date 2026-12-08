@@ -17,7 +17,7 @@ def serve() -> int:
         store = MongoStore(settings.mongo_uri, settings.mongo_db)
     else:
         store = MemoryStore()
-    uvicorn.run(create_app(store), host=settings.api_host, port=8000)
+    uvicorn.run(create_app(store), host=settings.api_host, port=settings.api_port)
     return 0
 
 

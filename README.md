@@ -55,21 +55,22 @@ Follow `docs/WorkflowSetup.md` once. It installs the shared skills and shows the
 ### 5. Pick a ticket and start
 Open the Issues tab, take an issue with your `owner:<name>` label, then run `python scripts/ticket.py start <issue number>`. When you are done run `python scripts/ticket.py submit <issue number>`; it opens a PR into your module branch. Details in `CONTRIBUTING.md`.
 
-## Run the stack (database and backend)
+## Run the stack (database, backend and Console)
 Needs Docker running. From the repo root:
 ```bash
-docker compose up --build        # start; wait until both services show "healthy"
+docker compose up --build        # start; wait until all three services show "healthy"
 curl http://127.0.0.1:8000/api/health
 curl -X POST http://127.0.0.1:8000/api/replay -H "Content-Type: application/json" -d '{"pcap": "demo/dns_tunnel_plus_benign.pcap"}'
 curl http://127.0.0.1:8000/api/alerts
+# Console: http://127.0.0.1:5173 (replay demo/dns_tunnel_plus_benign.pcap: 2 Detections, 1 Alert)
 docker compose down              # teardown, keeps the database volume
 docker compose down -v           # teardown and delete the database volume
 ```
-The backend listens on `127.0.0.1:8000` only. `data/` is mounted read-only at `/app/data`. Settings come from `.env.example`; the compose file overrides the Mongo address, the bind host and the data path for the container.
+The backend is published on `127.0.0.1:8000` and the Console on `127.0.0.1:5173`, both local only. Set `API_PORT` and `CONSOLE_PORT` in `.env` to change them; `scripts/demo.py` and `npm run dev` follow `API_PORT`. The Console serves the built pages and forwards `/api` and `/ws` to the backend inside the stack. `data/` is mounted read-only at `/app/data`. Settings come from `.env.example`; the compose file overrides the Mongo address, the bind host and the data path for the container.
 
 Known failure points:
 - Docker Desktop not running: `docker compose` cannot connect to the daemon. Start it and retry.
-- Port 8000 already in use (for example a local `gkmkb serve`): stop that process or the stack fails to start.
+- Port 8000 or 5173 already in use (for example a local `gkmkb serve`): stop that process or set `API_PORT` or `CONSOLE_PORT` to a free port.
 - First `--build` is slow and large (scikit-learn, xgboost, scipy); later builds use the cache.
 - Backend stays `starting` until Mongo is healthy; on a slow laptop that can take about a minute.
 - A replay of a pcap that is not under `data/` is rejected; there is no upload.
