@@ -32,6 +32,7 @@ class CoverTraceConfig:
     shape_txt_null_ratio: float = 0.5
     shape_burst_count: int = 20
     shape_burst_seconds: float = 10.0
+    shape_long_min_entropy: float = 4.1
     icmp_min_pings: int = 20
     icmp_num_bins: int = 10
     icmp_chi_square_threshold: float = 30.0
@@ -43,6 +44,8 @@ class CoverTraceConfig:
     icmp_min_cv: float = 0.1
     hex_min_label_len: int = 24
     hex_min_ratio: float = 0.8
+    address_qtypes: tuple[str, ...] = ("A", "AAAA")
+    address_max_ratio: float = 0.5
 
 
 def load_config(path: str | Path = SETTINGS_PATH) -> CoverTraceConfig:
@@ -93,6 +96,8 @@ class CoverTrace:
                 score_span=c.score_span,
                 hex_min_label_len=c.hex_min_label_len,
                 hex_min_ratio=c.hex_min_ratio,
+                address_qtypes=c.address_qtypes,
+                address_max_ratio=c.address_max_ratio,
             )
         )
         self._entropy_detector = entropy_detector
@@ -106,6 +111,7 @@ class CoverTrace:
                     txt_null_ratio=c.shape_txt_null_ratio,
                     burst_count=c.shape_burst_count,
                     burst_seconds=c.shape_burst_seconds,
+                    long_min_entropy=c.shape_long_min_entropy,
                 )
             ),
             IcmpTimingChecker(

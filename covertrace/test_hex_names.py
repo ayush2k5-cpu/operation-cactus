@@ -12,10 +12,10 @@ def hex_labels(count: int, length: int, seed: int = 1) -> list[str]:
     return ["".join(rng.choice("0123456789abcdef") for _ in range(length)) for _ in range(count)]
 
 
-def detect(labels: list[str], **config):
+def detect(labels: list[str], qtype: str = "TXT", **config):
     detector = DnsEntropyDetector(DnsEntropyConfig(**config))
     queries = [
-        DnsQuery(qname=f"{label}.t.example.test.", qtype="A", ts=T0 + timedelta(seconds=i))
+        DnsQuery(qname=f"{label}.t.example.test.", qtype=qtype, ts=T0 + timedelta(seconds=i))
         for i, label in enumerate(labels)
     ]
     flow = FlowRecord(
@@ -66,3 +66,19 @@ def test_case_variants_of_one_name_are_not_distinct():
 def test_short_labels_do_not_dilute_the_hex_score():
     found = detect(hex_labels(26, 34) + ["www"] * 4)
     assert found is not None and found.score >= 0.7
+
+
+def test_a_record_hex_names_are_not_hex_tunnel_evidence():
+    found = detect(hex_labels(30, 34), qtype="A")
+    assert found is None or found.label != "dns-hex-entropy"
+
+
+def test_aaaa_record_hex_names_are_not_hex_tunnel_evidence():
+    found = detect(hex_labels(30, 34), qtype="AAAA")
+    assert found is None or found.label != "dns-hex-entropy"
+
+
+def test_hex_names_over_other_record_types_still_score():
+    for qtype in ("CNAME", "MX", "NULL"):
+        found = detect(hex_labels(30, 34), qtype=qtype)
+        assert found is not None and found.label == "dns-hex-entropy"
