@@ -76,7 +76,14 @@ Known failure points:
 - A replay of a pcap that is not under `data/` is rejected; there is no upload.
 - Changing `.env.example` needs `docker compose up -d` again to take effect.
 
-Risk for the MimicNet spec: the honeypot needs the backend to start containers, which means giving the backend container the host Docker socket. This compose file does not do that. Mounting the socket gives the container control of the host, so the MimicNet spec must decide how to grant it.
+### Demo with the honeypot (one command)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1        # start, replay, wait for the session, open the Console
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 -Down  # stop
+```
+The script runs `docker compose -f compose.yaml -f compose.honeypot.yaml up --build`, replays `demo/dns_tunnel_plus_benign.pcap`, waits until the Alert is `engaged` and opens the Console. The Console shows the honeypot session with its MITRE tags, and the proposed Rules are at `/api/rules`. `python -m backend.gkmkb.cli replay <pcap> --engage` prints the same Rules on the command line.
+
+**Docker socket risk, in plain words:** starting the honeypot means the backend container must be able to start other containers, so `compose.honeypot.yaml` gives it the host's Docker socket. Anyone who controls that socket controls your whole computer. For that reason the plain `docker compose up` never mounts the socket and never starts a honeypot; only run the honeypot file on a machine you own, for the demo, and stop it afterwards. The honeypot container itself has no network, a read-only disk and no extra capabilities.
 
 Status: written but not yet verified by hand on a clean machine (see PR).
 
