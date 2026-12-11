@@ -125,3 +125,90 @@ Replayed with `python -m backend.gkmkb.cli replay data/test/<file>`. This branch
 | `test/benign_hard_cdn.pcap` | `1.00` (false positive alone) | `0` | 0 |
 
 Reading: no tuning tunnel capture raises an Alert, so both fast tuning runs (`dnscat_fast_1`, `iodine_fast_1`) miss under the current Gate. The two benign tuning captures raise 0 Alerts. The only tuning tunnel capture FlowSight misses is `dnscat_slow_1`, which CoverTrace also misses; slow runs are not required to pass. FlowSight does not miss any fast tuning capture, so the hex-name work does not wait on a FlowSight decision. This is to be stated in a comment on #192.
+
+## Long hex-name benign captures (2026-12-11)
+
+Two generated benign captures with long hex labels (24 characters or more), made to check the hex rule (#193) for a false Alert. Both were recorded as **test** captures, before any replay of them. Same lab setup as #185 (`--internal` Docker network, client `10.77.0.3`, dnsmasq `2.90` server `10.77.0.2`, `dig`, server-side `tcpdump`, no route out). Names are random hex made with `/dev/urandom`, not real users' traffic. Recording scripts: `tools/RecordHexBenign.sh`, `tools/RecordHexOnlyBenign.sh`.
+
+| File | Label | Date | Packets | Size (bytes) | sha256 | Content | CLI replay |
+|---|---|---|---:|---:|---|---|---|
+| `test/benign_hard_hexnames.pcap` | generated benign (hex content-hash names) | 2026-12-11 | 360 | 51864 | `707383D0D85E96C85608C4F65B474FE46C3123B231A5FC7B579743990F1A3C5C` | 60 rounds of one 32-char hex name (`.blobs.assets.example`), one 40-char hex name (`.cache.assets.example`) and `www.example.org`; 0.6 s pairs | FlowSight `1.00` (`rule-small-regular-packets`), CoverTrace `0.70` (`dns-shape`), **1 Alert** |
+| `test/benign_hard_hexonly.pcap` | generated benign (hex names, short domain) | 2026-12-11 | 264 | 37128 | `68E4999F40099386B2CC41BF90C8DC30C2258865D0B5403C56704BC010735E5E` | 132 queries, 120 with a 32-char hex label (91%), all under 44 characters, 1.3 s apart | FlowSight `1.00` (`rule-small-regular-packets`), CoverTrace `0.89` (`dns-hex-entropy`), **1 Alert** |
+
+Replayed once each with `python -m backend.gkmkb.cli replay`, no setting changed, on `main` at `c02f6d9` (Gate bars FlowSight 0.6, CoverTrace 0.7).
+
+Outcome, stated as a miss against the pass rule ("no benign capture raises an Alert"):
+
+- `hexonly`: the **hex rule itself** raises the CoverTrace detection (`dns-hex-entropy`, 0.89), because 91% of labels are long distinct hex. FlowSight adds `1.00` from regular small packets. The Gate counts both, so a benign, regular, hex-heavy resolver raises an Alert.
+- `hexnames`: the hex rule did not apply (only 67% of labels are hex, under the 0.8 ratio). The long-name rule of the shape checker (`min_name_len` 50; names are 53 to 61 characters) raised `dns-shape` 0.70.
+- FlowSight is the weak partner in both: its false positive alone has been seen on every hard benign capture. The hex rule cannot tell hex content-hash lookups from a hex tunnel by label alone.
+
+Limits: generated traffic, one laptop, regular spacing (more regular than human DNS), one run each. These captures were test captures when replayed; because the replay led to a detector change, they are now **tune** captures (2026-12-11) and the earlier test set is no longer a clean test.
+
+### Detector change after the hex captures (2026-12-11)
+
+Hex hash names asked as `A` or `AAAA` no longer count as tunnel evidence: the hex rule is off when more than half of the window's queries are `A` or `AAAA` (`address_max_ratio`), and the shape checker's long-name rule skips names whose first label is hex when asked as `A` or `AAAA` (`address_qtypes`). Both settings are in `covertrace/settings.toml`. Tune-set replay afterwards: both hex captures give 0 Alerts; `tunnel_dns_tool`, `dnscat_fast_1`, `iodine_fast_1` still raise 1; demo files give 1, 0, 0. Known limit: a hex tunnel that uses only `A` or `AAAA` queries is not caught by these two rules.
+
+### Fresh test captures (recorded 2026-12-11, replayed once)
+
+Recorded after the detector change, with `tools/RecordFreshBenign.sh` in the same lab setup. Replay them once, together with the two fresh fast tunnel captures below, for the final #195. Lab images: `tools/lab/Dockerfile.benign-dnsmasq`, `tools/lab/Dockerfile.tunnels`.
+
+| File | Label | Packets | Size (bytes) | sha256 | Content |
+|---|---|---:|---:|---|---|
+| `test/benign_fresh_hexmix.pcap` | generated benign (hex CDN names, A and AAAA, irregular gaps) | 240 | 34732 | `71F6144C6DC7D8B5333BB9E29F2FDEB122DA344DFD7E24E5F5131E5F8CC73E8C` | 32 to 40 hex-char labels under `img.cdn.example`, 0.3 to 2.8 s gaps |
+| `test/benign_fresh_longnames.pcap` | generated benign (long ordinary names) | 350 | 57984 | `160BA89EE1BFFC1C552CDB70D84DA0512D2A484BD4880A6643CEF4C89E33A72C` | 80 to 90 character hyphenated names over `A`, 0.3 to 2.8 s gaps |
+| `test/dnscat_fresh_fast.pcap` | tool-generated (fast) | 3440 | 654064 | `F23E6DFD1FF385F3A7FE65713CBCED4499B7773F9ADAA8041FFC2C785F3E5A05` | dnscat2 client `v0.07` + Ruby server, commit `42f8d783488836c0e24ff25571684170be0a0cc2`; `--delay 120` ms, `tools/lab/payload.sh` (about 30-byte lines every 0.12 s), 120 s, domain `dc6.fresh.test`; TXT (615), MX (560), CNAME (545) queries; `tcpdump 4.99.3` on the server side |
+| `test/iodine_fresh_fast.pcap` | tool-generated (fast) | 1506 | 258309 | `ADE577019B1280F9EA00C16984D7043765F56E39742C892091C2E1E90E7399AD` | iodine `0.7.0-10+b1` (Debian 12), `-r` (no raw UDP mode), `ping -i 0.3 -s 32` through `dns0` for 120 s, domain `io6.fresh.test`; NULL (758) queries |
+
+The two tunnel captures were recorded on the same `--internal` Docker network (client `10.77.0.3`, server `10.77.0.2`), with made-up payloads and no secrets (the iodine password and dnscat2 session are throwaway lab values). dnscat2 was built from the pinned commit in `tools/lab/Dockerfile.tunnels`. Consent lines: Ayush Rathod, 2026-12-11.
+
+### Final replay of the fresh test captures (2026-12-11, #195)
+
+Run once with `python scripts/ReplayTestSet.py --only fresh` (output `eval/results/fresh_test_replay_2026-12-11.csv`), after the A-record change, Gate bars FlowSight 0.6 and CoverTrace 0.7. No setting was changed after this replay.
+
+| Capture | FlowSight | CoverTrace | Alerts | Pass rule |
+|---|---|---|---|---|
+| `test/dnscat_fresh_fast.pcap` | `0.60` | `0.93` (`dns-hex-entropy`) | 1 | pass |
+| `test/iodine_fresh_fast.pcap` | `0.80` | `1.00` (`dns-shape`) | 1 | pass |
+| `test/benign_fresh_hexmix.pcap` | `1.00` (false positive alone) | `0` | 0 | pass |
+| `test/benign_fresh_longnames.pcap` | `0.80` | `0.85` (`dns-shape`) | **1** | **miss** |
+
+Demo files (tune-set run, same settings): crafted tunnel 1, single-signal control 0, hard benign 0 (pass).
+
+Reading, stated as a miss: the long ordinary names (80 to 90 characters, `A`, not hex) trip the shape checker's long-name rule and FlowSight's regular-packets rule together, so a benign capture raises an Alert. The A-record change only exempted hex labels. Both fast tunnels alert, including the hex-heavy dnscat2.
+
+Earlier test captures (seen before the change, so **not a clean test**): `dnscat_fast_2` 1, `dnscat_ramp_1` 1, `iodine_fast_2` **0** (CoverTrace `0.60`, below the bar), `benign_hard_local_arpa` 0, `benign_hard_bursts` 0. Slow runs (reported only): `dnscat_slow_2` 0, `iodine_slow_2` 1.
+
+If anything is tuned after this, these captures are no longer a clean test. Limits: generated benign traffic; one laptop with containers; one run each; one tool version each.
+
+### Detector change 2: long-name rule needs an encoded-looking first label (2026-12-11)
+
+The first fresh set (above) raised a false Alert on `benign_fresh_longnames`. That capture and the other three fresh captures of that round are now **tune** captures: the change below was chosen after seeing them. The shape checker's long-name rule now counts a name of 50 characters or more only when its first label has at least `shape_long_min_entropy` (4.1) bits per character. Measured first-label entropy on long names: benign long names 3.81 to 3.98 (`benign_fresh_longnames`), hex hash names 3.3 to 3.9, crafted demo tunnel mean 4.39 (min 4.00), `dnscat2` hex 3.3 to 3.96 (these are caught by the hex rule, not this one). The A-record rule for the hex rule (above) stays; the earlier hex-label exemption in the shape checker was replaced by this entropy bar. Tune-set replay afterwards: all tune benign 0 Alerts (including `benign_fresh_longnames`), tune tunnels 1 each, demo 1, 0, 0. Known limit: a tunnel with long, word-like or hex first labels over `A` passes this rule.
+
+### Second fresh test set (recorded 2026-12-11 after the change, replayed once)
+
+Recorded with `tools/RecordFresh2Benign.sh` and the images in `tools/lab/`; tunnel parameters differ from the first set (`dnscat2` `--delay 180`, domain `dc7.fresh.test`; `iodine` `-r`, `ping -i 0.4 -s 64`, domain `io7.fresh.test`).
+
+| File | Label | Packets | Size (bytes) | sha256 | Content |
+|---|---|---:|---:|---|---|
+| `test/benign_fresh2_chains.pcap` | generated benign (long dotted subdomain chains, `A`) | 352 | 58496 | `630835D50F77FC3AAF2C9EA7340E52802D49D6F4DCECFB275F93902EA6A3F83B` | 70 rounds of two long host names under `university-network.example.org`, 0.3 to 2.8 s gaps |
+| `test/benign_fresh2_slugs.pcap` | generated benign (long slug names, `A`) | 216 | 31940 | `EA90155DF835B2788A14C0AF0FE93050F92CBEA800DEF0DFDCB3B32626813B62` | long hyphenated names with digits under `example.org`, 0.3 to 2.8 s gaps |
+| `test/dnscat_fresh2_fast.pcap` | tool-generated (fast) | 1976 | 428544 | `B8FF180DBD7FF3DCED89E29D105F2D0C3573C2EED5BC99D5AE322944A86003FC` | dnscat2 `v0.07`, commit `42f8d783488836c0e24ff25571684170be0a0cc2`, 120 s, TXT (353), MX (324), CNAME (311) |
+| `test/iodine_fresh2_fast.pcap` | tool-generated (fast) | 1166 | 232258 | `3BCFBB54283C6A880C95BB709838A860F33E64307AD3D4D3FF5795EEC677DD8A` | iodine `0.7.0-10+b1`, 120 s, NULL (588) |
+
+Consent lines: Ayush Rathod, 2026-12-11. Lab setup as for the first fresh set.
+
+### Final replay of the second fresh test set (2026-12-11, #195)
+
+Run once with `python scripts/ReplayTestSet.py --only fresh` (output `eval/results/fresh_test_replay_2026-12-11.csv`; it replaced the file of the first fresh round, whose results are in the earlier section). Gate bars FlowSight 0.6, CoverTrace 0.7. No setting was changed after this replay.
+
+| Capture | FlowSight | CoverTrace | Alerts | Pass rule |
+|---|---|---|---|---|
+| `test/dnscat_fresh2_fast.pcap` | `0.60` | `0.93` (`dns-hex-entropy`) | 1 | pass |
+| `test/iodine_fresh2_fast.pcap` | `0.60` | `1.00` (`dns-shape`) | 1 | pass |
+| `test/benign_fresh2_chains.pcap` | `0.80` (false positive alone) | `0` | 0 | pass |
+| `test/benign_fresh2_slugs.pcap` | `1.00` (false positive alone) | `0` | 0 | pass |
+
+Demo files (tune-set run, same settings): crafted tunnel 1, single-signal control 0, hard benign 0 (pass). Pass rule: met on this set.
+
+Limits to state in the report: this set is two fast tunnels (two tools) and two benign captures, all generated on one laptop; the detector was changed twice after earlier captures, so the earlier test captures became tuning captures (the older test captures, including `iodine_fast_2` which still misses at CoverTrace `0.60`, are not a clean test); a tunnel with long hex or word-like first labels over `A` or `AAAA` passes both rules; FlowSight raises a false positive alone on every hard benign capture, so the Gate depends on CoverTrace.

@@ -20,6 +20,7 @@ from pathlib import Path
 
 from backend.gkmkb.gate import Gate
 from backend.gkmkb.pipeline import default_detectors
+from backend.gkmkb.settings import load_settings
 from capture.replay import ReplaySource
 from contracts.models import Detection
 from eval.labels import find_labels_file, load_labels
@@ -183,8 +184,13 @@ def _gate_alerted_entities(
     detections: tuple[Detection, ...],
     window_seconds: float,
     threshold: float,
+    flowsight_threshold: float | None = None,
 ) -> set[tuple[str, str]]:
-    gate = Gate(window_seconds=window_seconds, threshold=threshold)
+    gate = Gate(
+        window_seconds=window_seconds,
+        threshold=threshold,
+        flowsight_threshold=flowsight_threshold,
+    )
     alerted: set[tuple[str, str]] = set()
     for det in detections:
         alert = gate.feed(det)
@@ -197,8 +203,13 @@ def evaluate_at_threshold(
     replays: list[CaptureReplay],
     threshold: float,
     window_seconds: float = 60.0,
+    flowsight_threshold: float | None = None,
 ) -> dict[str, SweepRow]:
-    """Evaluate CoverTrace, FlowSight, and the Gate at a single threshold."""
+    """Evaluate CoverTrace, FlowSight, and the Gate at one CoverTrace bar.
+
+    FlowSight uses its own bar when given (ADR 0003 addendum), else the same bar.
+    """
+    fs_bar = threshold if flowsight_threshold is None else flowsight_threshold
     y_true: list[int] = []
     preds: dict[str, list[int]] = {t: [] for t in TARGETS}
 
@@ -210,7 +221,9 @@ def evaluate_at_threshold(
             key = (det.entity.src_ip, det.entity.dst_ip)
             by_entity[key][det.source] = max(by_entity[key][det.source], det.score)
 
-        gate_hits = _gate_alerted_entities(cap.detections, window_seconds, threshold)
+        gate_hits = _gate_alerted_entities(
+            cap.detections, window_seconds, threshold, flowsight_threshold
+        )
 
         for entity, label in sorted(cap.labels.items()):
             y_true.append(1 if label == "tunnel" else 0)
@@ -218,7 +231,7 @@ def evaluate_at_threshold(
                 1 if by_entity[entity][TARGET_COVERTRACE] >= threshold else 0
             )
             preds[TARGET_FLOWSIGHT].append(
-                1 if by_entity[entity][TARGET_FLOWSIGHT] >= threshold else 0
+                1 if by_entity[entity][TARGET_FLOWSIGHT] >= fs_bar else 0
             )
             preds[TARGET_GATE].append(1 if entity in gate_hits else 0)
 
@@ -227,7 +240,7 @@ def evaluate_at_threshold(
         yp = preds[target]
         out[target] = SweepRow(
             target=target,
-            threshold=threshold,
+            threshold=fs_bar if target == TARGET_FLOWSIGHT else threshold,
             hits=hits(y_true, yp),
             misses=misses(y_true, yp),
             false_alarms=false_alarms(y_true, yp),
@@ -516,6 +529,8 @@ def write_summary_markdown(
     path: Path,
     seed: int,
     chosen_threshold: float,
+    ct_bar: float,
+    fs_bar: float,
     tuning_captures: list[Path],
     crafted_heldout: list[Path],
     crafted_eval: dict[str, SweepRow],
@@ -530,7 +545,8 @@ def write_summary_markdown(
         "# Gate vs. Single-Detector Evaluation Summary (#88)",
         "",
         f"- **Seed:** `{seed}`",
-        f"- **Gate Threshold (chosen strictly on tuning set):** `{chosen_threshold:.2f}`",
+        f"- **Gate bars used for the tables (configured, ADR 0003 addendum):** CoverTrace `{ct_bar:.2f}`, FlowSight `{fs_bar:.2f}`",
+        f"- **Single bar the tuning sweep would pick (sweep and ROC files only):** `{chosen_threshold:.2f}`",
         f"- **Tuning Set ({len(tuning_captures)} captures):** "
         + ", ".join(f"`{p.as_posix()}`" for p in tuning_captures),
         "",
@@ -571,7 +587,7 @@ def write_summary_markdown(
     if real_eval is not None:
         lines.append("- **Captures:** " + ", ".join(f"`{p.as_posix()}`" for p in real_pcaps))
         lines.append(
-            "- **Note:** Only 1 `dnscat2` tunnel capture and 1 generated benign capture exist with parseable DNS queries (`CIC-Bell-DNS-EXF-2021` is excluded because `ReplaySource` drops its raw UDP/53 queries); evaluated unsplit at the tuned threshold."
+            "- **Note:** All `data/test/` captures, tune and test sets together (not a clean test; see `data/MANIFEST.md` for the split). `CIC-Bell-DNS-EXF-2021` is excluded because `ReplaySource` drops its raw UDP/53 queries. Evaluated at the configured Gate bars."
         )
         lines.extend(
             [
@@ -628,6 +644,8 @@ def run_comparison(
 ) -> dict:
     """Run full Gate vs single-detector comparison and write all tables & SVG ROC plots."""
     output_dir.mkdir(parents=True, exist_ok=True)
+    settings = load_settings()
+    ct_bar, fs_bar = settings.gate_threshold, settings.gate_flowsight_threshold
     crafted_pcaps = discover_unique_crafted_pcaps(crafted_dirs)
     if len(crafted_pcaps) < 2:
         raise ValueError("Need at least 2 unique labelled crafted pcaps for tuning and held-out.")
@@ -641,7 +659,10 @@ def run_comparison(
 
     crafted_sweep = sweep_thresholds(heldout_replays, window_seconds=window_seconds)
     crafted_at_chosen = evaluate_at_threshold(
-        heldout_replays, threshold=chosen_threshold, window_seconds=window_seconds
+        heldout_replays,
+        threshold=ct_bar,
+        window_seconds=window_seconds,
+        flowsight_threshold=fs_bar,
     )
     crafted_eq = equal_hits_table(crafted_sweep)
 
@@ -675,7 +696,10 @@ def run_comparison(
         real_replays = replay_captures(real_pcaps, window_seconds=window_seconds)
         real_sweep = sweep_thresholds(real_replays, window_seconds=window_seconds)
         real_at_chosen = evaluate_at_threshold(
-            real_replays, threshold=chosen_threshold, window_seconds=window_seconds
+            real_replays,
+            threshold=ct_bar,
+            window_seconds=window_seconds,
+            flowsight_threshold=fs_bar,
         )
         real_eq = equal_hits_table(real_sweep)
         real_csv = output_dir / "gate_real_comparison.csv"
@@ -697,6 +721,8 @@ def run_comparison(
         path=summary_md,
         seed=seed,
         chosen_threshold=chosen_threshold,
+        ct_bar=ct_bar,
+        fs_bar=fs_bar,
         tuning_captures=tuning_pcaps,
         crafted_heldout=heldout_pcaps,
         crafted_eval=crafted_at_chosen,

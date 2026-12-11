@@ -1,0 +1,3 @@
+# Labels for dnscat_fresh_fast.pcap (fresh fast tunnel capture, lab, 2026-12-11)
+src_ip,dst_ip,label
+10.77.0.3,10.77.0.2,tunnel
