@@ -1,0 +1,3 @@
+# Labels for benign_fresh_hexmix.pcap (dig + dnsmasq, recorded 2026-12-11, fresh test capture)
+src_ip,dst_ip,label
+10.77.0.3,10.77.0.2,benign

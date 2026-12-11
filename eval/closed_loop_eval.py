@@ -18,7 +18,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from backend.gkmkb.gate import Gate
-from backend.gkmkb.pipeline import default_detectors, stream
+from backend.gkmkb.pipeline import default_detectors, gate_bars, stream
+from backend.gkmkb.settings import load_settings
 from capture.replay import ReplaySource
 from contracts.models import Detection, DnsQuery, FlowRecord, HoneypotSession, Rule
 from eval.gate_comparison import discover_real_pcaps, discover_unique_crafted_pcaps
@@ -27,7 +28,7 @@ from eval.mitre import tag_events
 from mimicnet.honeypot import Settings, play
 from mimicnet.rules import rules_from
 
-DEFAULT_GATE_THRESHOLD: float = 0.70
+DEFAULT_GATE_THRESHOLD: float = load_settings().gate_threshold  # the CoverTrace bar
 _BASE32_ALPHABET: str = "abcdefghijklmnopqrstuvwxyz234567"
 
 ATTACKER_SCRIPT_NOTE: str = (
@@ -146,7 +147,7 @@ def _replay_covertrace(
 ) -> list[tuple[int, Detection]]:
     """Replay FlowRecords with default detectors and return (1-based flow_idx, CoverTrace Det)."""
     detectors = default_detectors(window_seconds, rules=rules)
-    gate = Gate(window_seconds=window_seconds, threshold=DEFAULT_GATE_THRESHOLD)
+    gate = Gate(window_seconds, *gate_bars(None))
     indexed_dets: list[tuple[int, Detection]] = []
     for flow_idx, flow in enumerate(flows, start=1):
         for ev in stream([flow], detectors, gate, replay_id=f"eval-{seed}"):

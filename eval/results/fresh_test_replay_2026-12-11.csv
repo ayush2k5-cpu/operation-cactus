@@ -1,0 +1,5 @@
+set,capture,kind,slow,flowsight,covertrace,labels,alerts
+fresh,dnscat_fresh2_fast,tunnel,False,0.6,0.93,dns-hex-entropy|rule-small-regular-packets,1
+fresh,iodine_fresh2_fast,tunnel,False,0.6,1.0,dns-shape|rule-small-regular-packets,1
+fresh,benign_fresh2_chains,benign,False,0.8,0.0,rule-small-regular-packets,0
+fresh,benign_fresh2_slugs,benign,False,1.0,0.0,rule-small-regular-packets,0

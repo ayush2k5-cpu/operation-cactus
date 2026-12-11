@@ -1,4 +1,12 @@
 seed,dataset_name,dataset_type,total_flows,total_covertrace_detections,rule_hits,false_alarms_at_gate
 42,data/demo/hard_benign_dns.pcap,crafted,1,0,0,0
-42,data/eval/benign_dns.pcap,crafted,1,0,0,0
 42,data/test/benign_dns_generated.pcap,real,125,0,0,0
+42,data/test/benign_fresh2_chains.pcap,real,176,0,0,0
+42,data/test/benign_fresh2_slugs.pcap,real,108,0,0,0
+42,data/test/benign_fresh_hexmix.pcap,real,120,0,0,0
+42,data/test/benign_fresh_longnames.pcap,real,175,0,0,0
+42,data/test/benign_hard_bursts.pcap,real,89,0,0,0
+42,data/test/benign_hard_cdn.pcap,real,80,0,0,0
+42,data/test/benign_hard_hexnames.pcap,real,180,0,0,0
+42,data/test/benign_hard_hexonly.pcap,real,132,0,0,0
+42,data/test/benign_hard_local_arpa.pcap,real,105,0,0,0

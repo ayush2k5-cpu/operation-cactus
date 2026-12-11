@@ -1,0 +1,4 @@
+FROM gkmkb-benign-dnsmasq:latest
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates build-essential ruby ruby-dev iodine iproute2 iputils-ping procps >/dev/null 2>&1; iodine -v 2>&1 | head -1
+RUN git clone -q https://github.com/iagox86/dnscat2.git /opt/dnscat2 && cd /opt/dnscat2 && git checkout -q 42f8d783488836c0e24ff25571684170be0a0cc2 && git log -1 --format=%H && cd client && make >/dev/null 2>&1; ls -la /opt/dnscat2/client/dnscat
+RUN gem install bundler -q >/dev/null 2>&1; cd /opt/dnscat2/server && bundle install 2>&1 | tail -3
