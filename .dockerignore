@@ -6,5 +6,7 @@
 dashboard
 data
 docs
-eval
+eval/*
+!eval/__init__.py
+!eval/mitre.py
 scripts

@@ -13,6 +13,8 @@ COPY contracts ./contracts
 COPY covertrace ./covertrace
 COPY flowsight ./flowsight
 COPY mimicnet ./mimicnet
+# engagement tags session events with eval.mitre
+COPY eval/__init__.py eval/mitre.py ./eval/
 
 EXPOSE 8000
 CMD ["python", "-m", "backend.gkmkb", "serve"]

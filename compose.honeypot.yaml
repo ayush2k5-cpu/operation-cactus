@@ -1,0 +1,11 @@
+# Demo only. Use together with compose.yaml:
+#   docker compose -f compose.yaml -f compose.honeypot.yaml up --build
+#
+# This file gives the backend container the host Docker socket so it can start the honeypot.
+# Whoever controls the socket controls the host. The default stack (compose.yaml) never mounts it.
+services:
+  backend:
+    environment:
+      HONEYPOT_ENGAGE: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
