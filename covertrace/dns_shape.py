@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from contracts.models import Detection, Entity, FlowRecord
+from covertrace.entropy import shannon_entropy
 
 
 @dataclass
@@ -17,6 +18,7 @@ class DnsShapeConfig:
     txt_null_ratio: float = 0.5
     burst_count: int = 20
     burst_seconds: float = 10.0
+    long_min_entropy: float = 4.1
 
 
 class DnsShapeChecker:
@@ -50,7 +52,14 @@ class DnsShapeChecker:
         if len(buf) < self.config.min_queries:
             return None
 
-        long_count = sum(1 for _, qn, _ in buf if len(qn.strip(".")) >= self.config.min_name_len)
+        # a long name counts only if its first label looks like encoded data; long names made
+        # of words or hex hashes stay under the entropy bar
+        long_count = sum(
+            1
+            for _, qn, _ in buf
+            if len(qn.strip(".")) >= self.config.min_name_len
+            and shannon_entropy(qn.split(".")[0]) >= self.config.long_min_entropy
+        )
         long_score = min(1.0, long_count / max(len(buf), 1))
 
         txt_null = sum(1 for _, _, qt in buf if qt in ("TXT", "NULL"))

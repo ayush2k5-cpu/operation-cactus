@@ -8,12 +8,15 @@ from contracts.models import DnsQuery, FlowRecord
 from covertrace.detector import CoverTrace, CoverTraceConfig
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
-LONG_NAME = "www." + "a" * 40 + ".example.com"
+# the long-name rule counts a name only when its first label looks like encoded data
+ENCODED = "ptgz6jfebzsdoxrlgqnbqrmktsxfvyplp6rftastm23s3"
+LONG_NAME = ENCODED + ".example.com"
 
 
-def flow(names, start=0):
+def flow(names, start=0, qtype="MX"):
+    # MX: A and AAAA lookups are exempt from the hex and long-name rules
     queries = [
-        DnsQuery(ts=T0 + timedelta(seconds=start + i), qname=n, qtype="A")
+        DnsQuery(ts=T0 + timedelta(seconds=start + i), qname=n, qtype=qtype)
         for i, n in enumerate(names)
     ]
     return FlowRecord(
@@ -62,7 +65,7 @@ def test_strong_tunnel_after_weak_flag_is_raised_once():
     weak = engine.analyze(flow(["www.example.com"] * 19 + [LONG_NAME]))
     assert weak.score < 0.7
 
-    strong_names = [n + "." + "b" * 30 + ".t.test" for n in hex_names(60)]
+    strong_names = [n.replace(".t.test", "") + "." + "b" * 30 + ".t.test" for n in base32_names(60)]
     strong = engine.analyze(flow(strong_names[:40], start=25))
     assert strong.score >= 0.7
     assert strong.detection_id != weak.detection_id
@@ -79,4 +82,4 @@ def test_weak_traffic_after_weak_flag_stays_suppressed():
 def test_raise_score_is_a_setting():
     engine = CoverTrace(CoverTraceConfig(episode_raise_score=0.0))
     assert engine.analyze(flow(["www.example.com"] * 19 + [LONG_NAME])) is not None
-    assert engine.analyze(flow(["x" * 60 + ".t.test"] * 20, start=25)) is None
+    assert engine.analyze(flow([ENCODED + "f7qcaj6xubr7m2gm.t.test"] * 20, start=25)) is None

@@ -16,6 +16,7 @@ from covertrace.detector import CoverTrace, CoverTraceConfig
 
 T0 = 1_760_000_000.0
 ALPHABET = "abcdefghijklmnopqrstuvwxyz234567"
+ENCODED_55 = "pix6ea6qom66zjojyaekctbr6y3z4ixgci7nq3t2yw2ovbrkugnrshe"
 
 
 def make_dns_pcap(path, src, qnames, gap=0.5, dst="10.0.0.53", qtypes=None):
@@ -329,15 +330,34 @@ def test_skiplist_mixed_flow_not_all_skipped(tmp_path):
 
 def test_shape_long_names_fire(tmp_path):
     """DNS names longer than 50 characters trigger the shape checker."""
-    long_label = "a" * 55
-    names = [f"{long_label}.tunnel.example.test."] * 25
+    names = [f"{ENCODED_55}.tunnel.example.test."] * 25
     config = CoverTraceConfig(entropy_threshold=99.0)
-    pcap = make_dns_pcap(tmp_path / "long.pcap", "10.0.0.5", names, gap=0.3)
+    pcap = make_dns_pcap(tmp_path / "long.pcap", "10.0.0.5", names, gap=0.3, qtypes=["MX"] * 25)
     found = run(pcap, config)
     assert len(found) == 1
     det = found[0]
     assert det.label == "dns-shape"
     assert det.features["shape_long_names"] > 0
+
+
+def test_shape_long_words_and_hex_names_stay_quiet(tmp_path):
+    """Long names made of words or hex hashes stay under the entropy bar, whatever the type."""
+    words = "the-quarterly-engineering-newsletter-archive-123.campus.example.test."
+    names = [f"{'ab' * 27}.tunnel.example.test."] * 13 + [words] * 12
+    config = CoverTraceConfig(entropy_threshold=99.0)
+    for qtype in ("A", "AAAA"):
+        pcap = make_dns_pcap(
+            tmp_path / f"long_{qtype}.pcap", "10.0.0.5", names, gap=2.0, qtypes=[qtype] * 25
+        )
+        assert run(pcap, config) == []
+
+
+def test_shape_long_encoded_names_over_a_still_fire(tmp_path):
+    """Long names with an encoded-looking first label count even when asked as A."""
+    names = [f"{ENCODED_55}.tunnel.example.test."] * 25
+    pcap = make_dns_pcap(tmp_path / "b32.pcap", "10.0.0.5", names, gap=0.3)
+    found = run(pcap, CoverTraceConfig(entropy_threshold=99.0))
+    assert len(found) == 1 and found[0].label == "dns-shape"
 
 
 def test_shape_long_names_quiet_when_short(tmp_path):
@@ -402,10 +422,10 @@ def test_shape_burst_quiet_when_slow(tmp_path):
 def test_shape_settings_change_behaviour(tmp_path):
     """Changing shape settings changes what triggers."""
     # "a"*30 + ".t.test." stripped = 38 chars, under default 50 but over 30
-    label = "a" * 30
+    label = "qwb5pdkhx6pygpan2rlykei4iiaann"
     names = [f"{label}.t.test."] * 25
     default_config = CoverTraceConfig(entropy_threshold=99.0)
-    pcap = make_dns_pcap(tmp_path / "cfg.pcap", "10.0.0.5", names, gap=2.0)
+    pcap = make_dns_pcap(tmp_path / "cfg.pcap", "10.0.0.5", names, gap=2.0, qtypes=["MX"] * 25)
     assert run(pcap, default_config) == []
 
     low_config = CoverTraceConfig(entropy_threshold=99.0, shape_min_name_len=30)

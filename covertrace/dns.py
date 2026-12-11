@@ -24,6 +24,8 @@ class DnsEntropyConfig:
     score_span: float = 1.5
     hex_min_label_len: int = 24
     hex_min_ratio: float = 0.8
+    address_qtypes: tuple[str, ...] = ("A", "AAAA")
+    address_max_ratio: float = 0.5
 
 
 class DnsEntropyDetector:
@@ -35,7 +37,7 @@ class DnsEntropyDetector:
     def __init__(self, config: DnsEntropyConfig | None = None):
         self.config = config or DnsEntropyConfig()
         self._window = timedelta(seconds=self.config.window_seconds)
-        self._labels: dict[tuple[str, str], deque[tuple[datetime, str]]] = defaultdict(deque)
+        self._labels: dict[tuple[str, str], deque[tuple[datetime, str, str]]] = defaultdict(deque)
         self._flagged: set[tuple[str, str]] = set()
         self._count = 0
 
@@ -49,7 +51,7 @@ class DnsEntropyDetector:
         key = (flow.src_ip, flow.dst_ip)
         labels = self._labels[key]
         for query in flow.dns_queries:
-            labels.append((query.ts, query.qname.split(".")[0]))
+            labels.append((query.ts, query.qname.split(".")[0], query.qtype.upper()))
         newest = flow.dns_queries[-1].ts
         while newest - labels[0][0] > self._window:
             labels.popleft()
@@ -57,7 +59,7 @@ class DnsEntropyDetector:
             return None
         if key in self._flagged:
             return None
-        texts = [label for _, label in labels if label]
+        texts = [label for _, label, _ in labels if label]
         if not texts:
             return None
         entropy = sum(shannon_entropy(t) for t in texts) / len(texts)
@@ -67,9 +69,14 @@ class DnsEntropyDetector:
             t for t in texts if len(t) >= self.config.hex_min_label_len and HEX_CHARS.issuperset(t)
         ]
         ratio = self.config.hex_min_ratio
-        if len(long_hex) >= ratio * len(texts) and len(
-            {t.lower() for t in long_hex}
-        ) >= ratio * len(long_hex):
+        # CDN hash names are asked as A or AAAA; tunnels use TXT, CNAME, MX or NULL
+        address = sum(1 for _, _, qtype in labels if qtype in self.config.address_qtypes)
+        mostly_addresses = address > self.config.address_max_ratio * len(labels)
+        if (
+            not mostly_addresses
+            and len(long_hex) >= ratio * len(texts)
+            and len({t.lower() for t in long_hex}) >= ratio * len(long_hex)
+        ):
             hex_entropy = sum(map(shannon_entropy, long_hex)) / len(long_hex)
             score = min(1.0, hex_entropy / HEX_MAX_ENTROPY)
             label, threshold = "dns-hex-entropy", 0.0
